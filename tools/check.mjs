@@ -13,11 +13,13 @@ if (!url || !key) { console.log('js/config.js is empty: the app runs in demo mod
 if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)) bad('supabaseUrl should look like https://abcdxyz.supabase.co');
 try {
   const payload = JSON.parse(Buffer.from(key.split('.')[1] || '', 'base64url').toString() || '{}');
+  if (/^sb_secret_/.test(key)) { console.log('STOP: that is a SECRET key. It must never be in this repo. Use the publishable key.'); process.exit(2); }
   if (payload.role === 'service_role') { console.log('STOP: that is the service_role key. It must never be in this repo. Use the anon public key.'); process.exit(2); }
   if (payload.role === 'anon') ok('key is the anon (public) key');
 } catch { /* newer key formats are not JWTs; that is fine */ }
 
-const call = (path, opts = {}) => fetch(url + path, { ...opts, headers: { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json', ...(opts.headers || {}) } });
+const isJwt = key.startsWith('eyJ');   // legacy anon keys are JWTs; new publishable keys (sb_publishable_...) are not
+const call = (path, opts = {}) => fetch(url + path, { ...opts, headers: { apikey: key, ...(isJwt ? { authorization: `Bearer ${key}` } : {}), 'content-type': 'application/json', ...(opts.headers || {}) } });
 
 try {
   const ping = await call('/rest/v1/rpc/ping', { method: 'POST', body: '{}' });

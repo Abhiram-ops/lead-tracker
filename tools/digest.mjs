@@ -16,7 +16,7 @@ if (kind === 'telegram' && !TELEGRAM_CHAT_ID) { console.error('Telegram needs th
 
 const res = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/rpc/digest_summary`, {
   method: 'POST',
-  headers: { apikey: SUPABASE_ANON_KEY, authorization: `Bearer ${SUPABASE_ANON_KEY}`, 'content-type': 'application/json' },
+  headers: { apikey: SUPABASE_ANON_KEY, ...(SUPABASE_ANON_KEY.startsWith('eyJ') ? { authorization: `Bearer ${SUPABASE_ANON_KEY}` } : {}), 'content-type': 'application/json' },
   body: JSON.stringify({ p_token: DIGEST_TOKEN }),
 });
 if (!res.ok) {
