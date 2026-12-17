@@ -54,7 +54,11 @@ declare
   pid  uuid;
   r    text;
   last_log bigint;
+  today_ist date := (now() at time zone 'Asia/Kolkata')::date;
+  snap_had boolean;
+  snap_before jsonb;
 begin
+  select true, metrics into snap_had, snap_before from public.daily_snapshots where day = today_ist;
   select email into owner_email   from public.allowed_users where role = 'owner'   limit 1;
   select email into founder_email from public.allowed_users where role = 'founder' limit 1;
   select coalesce(max(id), 0) into last_log from public.activity_log;
@@ -164,6 +168,31 @@ begin
   -- ---- keep-alive ----
   r := pg_temp.as_user('', 'select public.ping()');
   perform pg_temp.check('ping() works without logging in', r like 'ok%', r);
+
+  -- ---- migration 002 (only if it has been applied) ----
+  if to_regprocedure('public.take_snapshot(date)') is not null then
+    insert into public.contracts (contract_id, company, status, unit_price, volume, sent_date)
+      values ('LG000101TEST123777', 'TEST Signed', 'Signed', 100, 5, current_date);
+    perform pg_temp.check('signed_date is stamped automatically when a contract is Signed',
+      (select signed_date from public.contracts where contract_id = 'LG000101TEST123777') = (now() at time zone 'Asia/Kolkata')::date);
+    perform public.take_snapshot((now() at time zone 'Asia/Kolkata')::date);
+    perform pg_temp.check('snapshot counts the signed contract and its value',
+      (select (metrics ->> 'contracts_signed')::int >= 1 and (metrics ->> 'signed_mtd')::numeric >= 500
+         from public.daily_snapshots where day = (now() at time zone 'Asia/Kolkata')::date));
+    perform pg_temp.check('snapshot lists leads by class',
+      (select (metrics -> 'leads_by_class' ->> '3a')::int >= 1 from public.daily_snapshots where day = (now() at time zone 'Asia/Kolkata')::date));
+    r := pg_temp.as_user(founder_email, 'select public.take_snapshot()');
+    perform pg_temp.check('the app (logged-in users) cannot run take_snapshot', r like 'ERR 42501%', r);
+    perform pg_temp.check('founder can read snapshots', pg_temp.count_as(founder_email, 'select 1 from public.daily_snapshots') >= 1);
+    r := pg_temp.as_user(founder_email, 'delete from public.daily_snapshots');
+    perform pg_temp.check('founder cannot delete snapshots', r = 'ok rows=0', r);
+    -- put today's snapshot back exactly as it was
+    if coalesce(snap_had, false) then
+      update public.daily_snapshots set metrics = snap_before where day = today_ist;
+    else
+      delete from public.daily_snapshots where day = today_ist;
+    end if;
+  end if;
 
   -- ---- clean up everything this script created ----
   delete from public.comments       where entity_id in (lid::text, lid2::text);
