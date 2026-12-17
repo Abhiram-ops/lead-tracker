@@ -509,6 +509,25 @@ begin
   end if;
 end $$;
 
+-- ============================================================================
+-- PERMISSIONS (table privileges). Row Level Security above decides WHICH rows; these grants only let
+-- a signed-in user reach the tables at all. Supabase's "grant API access to new tables automatically"
+-- switch may be off on a new project, so we do not depend on it. Visitors with only the public
+-- (anon) key get no table access whatsoever.
+-- ============================================================================
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
+alter default privileges in schema public grant usage, select on sequences to authenticated;
+revoke all on all tables in schema public from anon;
+-- Re-running this file after migration 003 must not re-open the private token table.
+do $$ begin
+  if to_regclass('public.private_config') is not null then
+    revoke all on public.private_config from anon, authenticated;
+  end if;
+end $$;
+
 insert into public.schema_meta (version, note)
 values (1, 'Initial schema: leads, contracts, linkedin_posts, comments, reviews, call_log, counters, settings, notes, activity_log')
 on conflict (version) do nothing;
