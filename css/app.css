@@ -174,3 +174,7 @@ kbd { color: var(--text); background: var(--surface-2); border: 1px solid var(--
 .inbox-item details[open] { width: min(320px, 100%); } .inbox-item summary { list-style: none; cursor: pointer; display: inline-block; }
 .inbox-item textarea { width: 100%; }
 @media (max-width: 640px) { .inbox-item { grid-template-columns: 1fr; } .inbox-item .ii-actions { align-items: flex-start; } }
+
+/* ---- grouped tables, import preview ---- */
+tr.group th { background: var(--surface-2); text-transform: none; letter-spacing: 0; font-size: .85rem; color: var(--text); padding: 6px 12px; }
+.field input[type=file] { padding: 6px; }

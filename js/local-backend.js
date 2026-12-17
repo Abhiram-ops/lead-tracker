@@ -80,6 +80,9 @@ export async function createLocalBackend() {
   }
 
   function validate(table, row) {
+    if (table === 'contracts' && !/^LG[0-9]{6}[A-Z0-9]{7}[0-9]{3}$/.test(row.contract_id || '')) {
+      throw Object.assign(new Error('new row violates check constraint "contracts_contract_id_check"'), { code: '23514' });
+    }
     if (table === 'leads' && row.phone && !/^\+?[0-9]{7,15}$/.test(row.phone)) {
       throw Object.assign(new Error('new row violates check constraint "leads_phone_check"'), { code: '23514' });
     }
@@ -142,6 +145,8 @@ export async function createLocalBackend() {
         const r = { ...row };
         if (pk(table) === 'id' && !r.id) r.id = crypto.randomUUID();
         if (table === 'leads') Object.assign(r, { company: '', ticket_over_5k: 'Unknown', priority: 2, ...r });
+        if (table === 'contracts') Object.assign(r, { company: '', status: 'Promised', approved_to_send: false, ...r });
+        if (table === 'linkedin_posts') Object.assign(r, { status: 'Draft', needs_client_consent: false, post_time: '09:00:00', ...r });
         if (table === 'comments') {
           r.author_email = actor(); r.created_at = new Date().toISOString();
           r.mentions = [...new Set([...(r.body || '').matchAll(/@(owner|founder)\b/gi)].map((m) => m[1].toLowerCase()))];
@@ -168,6 +173,10 @@ export async function createLocalBackend() {
         }
         if (table === 'contracts' && 'approved_to_send' in patch && patch.approved_to_send !== oldRow.approved_to_send) {
           r.approved_by = r.approved_to_send ? actor() : null; r.approved_at = r.approved_to_send ? new Date().toISOString() : null;
+        }
+        if (table === 'contracts' && r.status !== oldRow.status) {
+          if (r.status === 'Signed' && !r.signed_date) r.signed_date = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+          else if (r.status !== 'Signed') r.signed_date = null;
         }
         validate(table, r); checkUnique(table, r, id); stamp(table, r, false);
         db[table][idx] = r;
@@ -324,7 +333,7 @@ async function seedFromDemo() {
   for (const p of demo.posts || []) {
     db.linkedin_posts.push({
       id: crypto.randomUUID(), post_date: addDays(today, p.day), post_time: p.time + ':00', account: p.account, topic: p.topic,
-      status: p.status, checks_required: p.consent ? 'Client consent' : null, needs_client_consent: !!p.consent, caption: p.caption,
+      status: p.status, checks_required: p.consent ? 'Confirm quote wording' : null, needs_client_consent: !!p.consent, caption: p.caption,
       asset_url: null, published_url: null, created_by: owner, created_at: iso(5), updated_by: owner, updated_at: iso(2),
     });
   }

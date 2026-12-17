@@ -4,8 +4,8 @@ A small shared tracker for two people (the **owner** and the **founder**): today
 (coming) contracts, LinkedIn posts and a founder dashboard. Static site on GitHub Pages + a free Supabase
 project for the database and login. No paid services, no build step.
 
-> **Status: milestone 2 of 4.** Done: login, **Today**, **Leads**, **Founder view** with the decisions inbox, the full database, daily snapshots, permission tests.
-> Coming next: Contracts and LinkedIn screens (CSV import/export), keep-alive and the daily digest.
+> **Status: milestone 3 of 4.** Done: login, **Today**, **Leads**, **Founder view** with the decisions inbox, **Contracts**, **LinkedIn**, CSV import/export, the full database, daily snapshots, permission tests.
+> Coming next: keep-alive GitHub Action, the optional daily/weekly chat digest, "Load demo data" in real mode, Notes/Rules.
 
 ## Try it right now (demo mode, no setup)
 
@@ -26,14 +26,17 @@ both views, live updates and the "…is viewing Leads" indicator.
 | Login | Email magic link (real mode) or pick a role (demo mode). Only allow-listed emails get in. |
 | Today | Progress ring and checklist (dials count themselves), editable targets, **Call next** queue (next 10 due, 9a/9b/9c never appear) with Called / No answer / Voicemail / Booked / Not interested / Snooze, @mentions for you, "what changed since you last looked". |
 | Leads | Search, multi-filter, sortable columns, one-click filter chips (and your own saved ones), bulk actions, side drawer with autosave, comments with @mentions, per-lead timeline, delete lead and all history. |
+| Contracts | Every contract: status (Promised / Sent / Viewed / Signed / Lost), sent date (auto-filled when you mark it Sent), offer, price x volume, linked lead, notes. A free **contract ID** is suggested for you. The founder approves a contract to send (owner gets a heads-up if you mark one Sent before approval). Signing stamps the signed date, which feeds revenue. Filters: Open, Needs approval, Waiting 7+ days, Signed, Lost. |
+| LinkedIn | Content calendar grouped by day (times in IST): account, topic, caption, asset and published links, checks required, "needs client consent". The founder can put a post on **Hold** or mark it **Ready**; the owner marks it **Posted**. Warns (does not block) about missing consent, caption or published link. Filters: Upcoming, Needs attention, Next 7 days, Posted. |
+| CSV | **Export** on Leads, Contracts and LinkedIn (exports what the filters show). **Import** (owner only) shows a preview first: new rows, changed fields as old → new, unchanged, and rows skipped with the reason. Rows are matched to existing ones (leads by email, then phone, then company + contact; contracts by contract ID; posts by date + time + account) so nothing is duplicated, and blank cells never erase data. Use *Back up first* in the preview if you like. |
 | Founder view | The founder's landing page. Revenue vs target, copy-paste **weekly update**, **Waiting on you** inbox (lead decisions, contracts to approve, LinkedIn posts on hold) with one-click Approve / Hold / Reject, comments and "Reviewed ✓", funnel, pipeline by class, this week vs target, 7/30-day trends, last-14-days dots, contracts waiting 7+ days, posts due today. The owner sees the same page read-only ("what the founder sees"). |
 | Roles | **Owner** edits everything. **Founder** reads everything, comments, sets the founder decision and targets. Enforced by the database, not just the screen. |
-| Keyboard | `/` search · `n` new lead · `c` log a call · `?` help · `Esc` close |
+| Keyboard | `/` search (on the screen you are on) · `n` new lead / contract / post · `c` log a call · `?` help · `Esc` close |
 
 ## Run the tests
 
 ```
-node tests/run.mjs          # queue, dates, filters, founder numbers, inbox, weekly summary (38 tests)
+node tests/run.mjs          # queue, dates, filters, founder numbers, inbox, summary, CSV, import merge, contract IDs, LinkedIn rules (57 tests)
 ```
 
 Or open <http://localhost:8080/tests/> while the server runs. The **permission tests** are SQL: see step 6 below.
@@ -67,6 +70,10 @@ Or open <http://localhost:8080/tests/> while the server runs. The **permission t
   and every delete, is refused by database triggers/policies.
 - Every change is written to `activity_log` **by the database** (who, what, old → new), so it cannot be skipped.
 - "Delete lead and all history" (owner only) removes the person, calls, comments and every log trace.
+
+## CSV files and privacy
+
+Exported and imported CSV files contain real contact details. Keep them out of this repository (the `.gitignore` already blocks `*.csv` except the fake files under `data/`) and delete them when you are done.
 
 ## Privacy
 
@@ -107,8 +114,8 @@ js/supabase.js        the only code that talks to the database (real or demo)
 js/local-backend.js   demo-mode database (browser only)
 js/state.js           data store + every action (optimistic updates, undo, live updates)
 js/app.js             shell, tabs, shortcuts
-js/views/             today.js leads.js founder.js login.js call.js
-js/utils/             queue.js leadfilter.js founder.js inbox.js summary.js dates.js format.js ui.js constants.js
+js/views/             today.js leads.js founder.js contracts.js linkedin.js records.js importer.js login.js call.js
+js/utils/             queue.js leadfilter.js founder.js inbox.js summary.js csv.js importers.js contracts.js linkedin.js dates.js format.js ui.js constants.js
 supabase/schema.sql   tables, rules, triggers      supabase/tests.sql   permission tests
 supabase/migrations/  numbered upgrades (002 = founder tracking, snapshots)
 data/demo.json        fake data

@@ -43,6 +43,8 @@ export function canEdit(table, field) {
   const f = FOUNDER_EDIT[table];
   return f === '*' || (!!f && (!field || f.includes(field)));
 }
+/** Adding new leads, contracts or posts is the owner's job (the founder only decides, comments and approves). */
+export const canCreate = () => isOwner();
 export const canComment = () => !!store.me?.role && !(isFounder() && store.readOnly);
 
 export const nameOf = (email) => store.allowed_users.find((u) => u.email === email)?.name || email || 'Someone';
@@ -51,8 +53,8 @@ export const leadById = (id) => store.leads.find((l) => l.id === id);
 export function friendly(err) {
   const c = err?.code;
   if (c === '42501') return "You don't have permission to do that.";
-  if (c === '23505') return 'That already exists (a lead with the same email?).';
-  if (c === '23514') return "That value isn't allowed (check the phone: digits only, country code first).";
+  if (c === '23505') return /contract/i.test(err.message || '') ? 'A contract with that ID already exists.' : /linkedin/i.test(err.message || '') ? 'A post for that date, time and account already exists.' : 'That already exists (a lead with the same email?).';
+  if (c === '23514') return /contract_id/i.test(err.message || '') ? 'The contract ID must look like LG260105AB12CD3001.' : /phone/i.test(err.message || '') ? "That phone isn't allowed (digits only, country code first)." : "That value isn't allowed.";
   return err?.message || 'Something went wrong.';
 }
 
@@ -213,6 +215,25 @@ export function deleteLeadsWithUndo(ids) {
       store.leads.push(...removed); emit('leads', { type: 'INSERT' });
       toast(`Could not delete: ${friendly(err)}`, { kind: 'error' });
     }
+  }, UNDO_MS);
+}
+
+/** Delete one contract or LinkedIn post (owner only) with the same 8-second undo as leads. */
+export function deleteRowWithUndo(table, id, label) {
+  const list = store[table];
+  const i = list.findIndex((r) => r.id === id);
+  if (i < 0) return;
+  const [row] = list.splice(i, 1);
+  emit(table, { type: 'DELETE', row });
+  let undone = false;
+  toast(`Deleting "${label}"…`, {
+    action: { label: 'Undo', fn: () => { undone = true; store[table].push(row); emit(table, { type: 'INSERT', row }); toast('Restored.'); } },
+    ms: UNDO_MS,
+  });
+  setTimeout(async () => {
+    if (undone) return;
+    try { await store.backend.remove(table, id); }
+    catch (err) { store[table].push(row); emit(table, { type: 'INSERT', row }); toast(`Could not delete: ${friendly(err)}`, { kind: 'error' }); }
   }, UNDO_MS);
 }
 

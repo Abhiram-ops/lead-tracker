@@ -1,7 +1,7 @@
 // Leads: searchable/filterable/sortable table, bulk actions, and a side drawer
 // (autosaving fields, comments with @mentions, per-lead timeline).
 import {
-  store, on, canEdit, canComment, isOwner, patchRow, addRow, deleteLeadsWithUndo,
+  store, on, canEdit, canCreate, canComment, isOwner, patchRow, addRow, deleteLeadsWithUndo,
   commentsFor, addComment, nameOf, leadById,
 } from '../state.js';
 import { esc, $, $$, debounce, dialog, confirmTyped, toast, isTyping } from '../utils/ui.js';
@@ -10,6 +10,7 @@ import { emptyFilter, PRESETS, filterLeads, sortLeads, isDefaultFilter, sameFilt
 import { todayIST, fmtDate, timeAgo, fmtDateTime } from '../utils/dates.js';
 import { describeActivity, withMentions, prettyPhone } from '../utils/format.js';
 import { outcomeButtons, runOutcome } from './call.js';
+import { exportCsv, openImport } from './importer.js';
 
 const PAGE = 100;
 const SAVED_KEY = 'tracker.savedFilters';
@@ -30,7 +31,11 @@ export function mount(host, arg) {
   el.innerHTML = `
     <div class="page-head">
       <h1>Leads</h1>
-      ${canEdit('leads') ? '<button class="btn btn-primary" data-act="new">New lead <kbd>n</kbd></button>' : ''}
+      <div class="row">
+        ${isOwner() ? '<button class="btn" data-act="import">Import CSV</button>' : ''}
+        <button class="btn" data-act="export">Export CSV</button>
+        ${canCreate() ? '<button class="btn btn-primary" data-act="new">New lead <kbd>n</kbd></button>' : ''}
+      </div>
     </div>
     <div id="lf-toolbar"></div>
     <div id="lf-chips" class="row" style="margin:10px 0"></div>
@@ -155,13 +160,13 @@ function renderTable() {
           <td>${decPill(l.founder_decision)}</td></tr>`;
       }).join('')}</tbody></table></div>
       ${rows.length > shown ? `<p style="text-align:center"><button class="btn" data-act="more">Show ${Math.min(PAGE, rows.length - shown)} more</button></p>` : ''}`
-      : `<p class="empty">${total ? 'No leads match these filters.' : 'No leads yet.' + (canEdit('leads') ? ' Press <kbd>n</kbd> to add the first one.' : '')}</p>`}`;
+      : `<p class="empty">${total ? 'No leads match these filters.' : 'No leads yet.' + (canCreate() ? ' Press <kbd>n</kbd> to add the first one.' : '')}</p>`}`;
 }
 
 // ---- drawer ---------------------------------------------------------------------------------
 function setDrawer(arg) {
   openId = arg || null;
-  if (openId === 'new' && !canEdit('leads')) { toast('Only the owner can add leads.'); return closeDrawer(); }
+  if (openId === 'new' && !canCreate()) { toast('Only the owner can add leads.'); return closeDrawer(); }
   if (openId && openId !== 'new' && !leadById(openId)) { toast('That lead was not found.'); return closeDrawer(); }
   renderDrawer();
 }
@@ -187,7 +192,7 @@ const FIELDS = [
 ];
 
 function fieldHtml([k, label, o = {}], lead, isNew) {
-  const dis = isNew ? !canEdit('leads') : !canEdit('leads', k);
+  const dis = isNew ? !canCreate() : !canEdit('leads', k);
   const val = lead[k] ?? (k === 'priority' ? 2 : '');
   const id = `f-${k}`;
   let control;
@@ -412,6 +417,8 @@ async function onClick(e) {
 
 async function action(act) {
   if (act === 'new') location.hash = '#/leads/new';
+  else if (act === 'import') openImport('leads');
+  else if (act === 'export') exportCsv('leads', sortLeads(filterLeads(store.leads, f, todayIST()), sort));
   else if (act === 'close') closeDrawer();
   else if (act === 'more') { shown += PAGE; renderTable(); }
   else if (act === 'clear') { f = emptyFilter(); renderToolbar(); refilter(); }

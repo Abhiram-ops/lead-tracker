@@ -1,5 +1,5 @@
 // App shell: boots the data layer, shows login or the main screen, routes tabs, handles shortcuts.
-import { boot, store, on, signOut, setReadOnly, isFounder, isOwner, canEdit, startPresence, setPresenceView, unreadMentions, inbox } from './state.js';
+import { boot, store, on, signOut, setReadOnly, isFounder, isOwner, canEdit, canCreate, startPresence, setPresenceView, unreadMentions, inbox } from './state.js';
 import { esc, $, $$, dialog, isTyping, toast } from './utils/ui.js';
 import { buildQueue } from './utils/queue.js';
 import { todayIST } from './utils/dates.js';
@@ -7,6 +7,8 @@ import * as loginView from './views/login.js';
 import * as todayView from './views/today.js';
 import * as leadsView from './views/leads.js';
 import * as founderView from './views/founder.js';
+import * as contractsView from './views/contracts.js';
+import * as linkedinView from './views/linkedin.js';
 import { openCallDialog } from './views/call.js';
 
 // Tabs that exist so far. Later modules (Contracts, LinkedIn, Founder, Notes) are added here.
@@ -14,6 +16,8 @@ const VIEWS = {
   founder: { label: 'Founder view', mod: founderView },
   today: { label: 'Today', mod: todayView },
   leads: { label: 'Leads', mod: leadsView },
+  contracts: { label: 'Contracts', mod: contractsView },
+  linkedin: { label: 'LinkedIn', mod: linkedinView },
 };
 const DEFAULT_VIEW = { owner: 'today', founder: 'founder' };
 
@@ -63,8 +67,10 @@ async function show() {
   if (current?.name !== name) {
     current?.mod.unmount?.();
     current = { name, mod: VIEWS[name].mod };
-    const el = $('#view');
-    el.innerHTML = '';
+    // A fresh container every time: screens attach listeners to it, and a clone has none of the old ones.
+    const old = $('#view');
+    const el = old.cloneNode(false);
+    old.replaceWith(el);
     current.mod.mount(el, arg);
     setPresenceView(VIEWS[name].label);
   } else {
@@ -104,8 +110,14 @@ function bindGlobal() {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (isTyping() || document.querySelector('dialog[open]')) return;
     const k = e.key;
-    if (k === '/') { e.preventDefault(); location.hash = '#/leads'; setTimeout(() => $('#lead-search')?.focus(), 30); }
-    else if (k === 'n' && canEdit('leads')) { e.preventDefault(); location.hash = '#/leads/new'; }
+    if (k === '/') {
+      e.preventDefault();
+      if (current?.mod.focusSearch) current.mod.focusSearch();
+      else { location.hash = '#/leads'; setTimeout(() => $('#lead-search')?.focus(), 30); }
+    } else if (k === 'n' && canCreate()) {
+      e.preventDefault();
+      if (current?.mod.newRecord) current.mod.newRecord(); else location.hash = '#/leads/new';
+    }
     else if (k === 'c' && canEdit('call_log')) { e.preventDefault(); quickCall(); }
     else if (k === '?') { e.preventDefault(); help(); }
   });
@@ -123,8 +135,8 @@ function help() {
   dialog({
     title: 'Keyboard shortcuts',
     body: `<ul class="plain">
-      <li><kbd>/</kbd> Search leads</li>
-      <li><kbd>n</kbd> New lead</li>
+      <li><kbd>/</kbd> Search (this screen, or leads)</li>
+      <li><kbd>n</kbd> New lead, contract or post (whichever screen you are on)</li>
       <li><kbd>c</kbd> Log a call (open lead, or the next one due)</li>
       <li><kbd>?</kbd> This help</li>
       <li><kbd>Esc</kbd> Close a panel or dialog</li>
