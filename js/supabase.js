@@ -65,6 +65,8 @@ async function createSupabaseBackend() {
       return rows;
     },
     async insert(table, row) { return check(await sb.from(table).insert(row).select().single()); },
+    /** Many rows in one request. All or nothing: if any row is refused, none are saved. */
+    async insertMany(table, rows) { return check(await sb.from(table).insert(rows).select()); },
     async update(table, id, patch, key = table === 'settings' ? 'key' : table === 'notes' ? 'slug' : 'id') {
       return check(await sb.from(table).update(patch).eq(key, id).select().maybeSingle());
     },

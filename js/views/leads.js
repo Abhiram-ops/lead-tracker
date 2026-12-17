@@ -32,7 +32,7 @@ export function mount(host, arg) {
     <div class="page-head">
       <h1>Leads</h1>
       <div class="row">
-        ${isOwner() ? '<button class="btn" data-act="import">Import CSV</button>' : ''}
+        ${isOwner() ? '<button class="btn" data-act="import">Import</button>' : ''}
         <button class="btn" data-act="export">Export CSV</button>
         ${canCreate() ? '<button class="btn btn-primary" data-act="new">New lead <kbd>n</kbd></button>' : ''}
       </div>

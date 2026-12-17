@@ -6,8 +6,9 @@ import { tests as founderTests } from './founder.test.js';
 import { tests as csvTests } from './csv.test.js';
 import { tests as digestTests } from './digest.test.js';
 import { tests as demoTests } from './demo.test.js';
+import { tests as import2Tests, batchTests, xlsxTests } from './import2.test.js';
 
-const all = [...queueTests, ...filterTests, ...founderTests, ...csvTests, ...digestTests, ...demoTests];
+const all = [...queueTests, ...filterTests, ...founderTests, ...csvTests, ...digestTests, ...demoTests, ...import2Tests, ...batchTests, ...xlsxTests];
 
 const fmt = (v) => JSON.stringify(v);
 const assert = {

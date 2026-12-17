@@ -23,7 +23,7 @@ export function createRecordView(cfg) {
       <div class="page-head">
         <h1>${esc(cfg.title)}</h1>
         <div class="row">
-          ${isOwner() ? `<button class="btn" data-act="import">Import CSV</button>` : ''}
+          ${isOwner() ? `<button class="btn" data-act="import">Import</button>` : ''}
           <button class="btn" data-act="export">Export CSV</button>
           ${canCreate() ? `<button class="btn btn-primary" data-act="new">New ${esc(cfg.noun)} <kbd>n</kbd></button>` : ''}
         </div>

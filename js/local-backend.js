@@ -162,6 +162,15 @@ export async function createLocalBackend() {
       });
     },
 
+    /** Many rows, all or nothing (like the real database): a refused row undoes the whole batch. */
+    async insertMany(table, rows) {
+      const before = structuredClone(db[table]);
+      const out = [];
+      try { for (const r of rows) out.push(await api.insert(table, r)); }
+      catch (e) { await mutate(() => { db[table] = before; }); throw e; }
+      return out;
+    },
+
     async update(table, id, patch) {
       return mutate((events) => {
         if (!allowed('update', table, patch)) throw denied(`Founder role cannot change: ${Object.keys(patch).join(', ')}`);

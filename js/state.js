@@ -8,6 +8,7 @@ import { buildInbox } from './utils/inbox.js';
 import { outcomePatch, snoozePatch } from './utils/queue.js';
 import { DEFAULT_TARGETS } from './utils/constants.js';
 import { fieldLabel } from './utils/format.js';
+import { insertInChunks } from './utils/batch.js';
 
 export const store = {
   backend: null,
@@ -173,6 +174,20 @@ export async function patchRow(table, id, patch) {
     toast(friendly(err), { kind: 'error' });
     throw err;
   }
+}
+
+/** Add many rows in chunks (see utils/batch.js). items = [{ row, label, values }]. Returns { saved, failed }. */
+export async function addRows(table, items, onProgress = () => {}) {
+  const { saved, failed } = await insertInChunks(items, {
+    insertMany: (rows) => store.backend.insertMany(table, rows),
+    insertOne: (row) => store.backend.insert(table, row),
+    onProgress,
+  });
+  const list = store[table];
+  const have = new Set(list.map((r) => r.id));
+  for (const r of saved) if (!have.has(r.id)) list.push(r);
+  if (saved.length) emit(table, { type: 'INSERT', local: true });
+  return { saved, failed };
 }
 
 export async function addRow(table, row) {

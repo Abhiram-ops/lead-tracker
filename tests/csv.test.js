@@ -114,7 +114,7 @@ export const tests = [
     run(a) {
       const id = 'LG260105AB12CD3001';
       const ex = [{ id: 'c1', contract_id: id, company: 'Deal', status: 'Sent', unit_price: '100.00', volume: 10 }];
-      const r = planImport(`contract id,status,price,volume\n${id.toLowerCase()},Signed,100,10\nLG123,Sent,1,1\nLG260106AB12CD3001,Promised,50,2`, 'contracts', ex);
+      const r = planImport(`contract id,company,status,price,volume\n${id.toLowerCase()},Deal,Signed,100,10\nLG123,Other,Sent,1,1\nLG260106AB12CD3001,New Co,Promised,50,2`, 'contracts', ex);
       a.eq(r.update.length, 1);
       a.eq(r.update[0].changes, { status: ['Sent', 'Signed'] });
       a.eq(r.errors.length, 1);
