@@ -194,6 +194,41 @@ begin
     end if;
   end if;
 
+  -- ---- migration 003 (only if it has been applied) ----
+  if to_regprocedure('public.digest_summary(text)') is not null then
+    declare
+      v jsonb;
+      saved text := (select value from public.private_config where key = 'digest_token');
+      tok constant text := 'TEST-digest-token-1234567890';
+      dl uuid;
+    begin
+      insert into public.leads (company, email, class, phone) values ('TEST Digest Co', 'test.digest@example.com', '4', '447700900999') returning id into dl;
+      insert into public.private_config (key, value)
+        values ('digest_token', encode(sha256(convert_to(tok, 'utf8')), 'hex'))
+        on conflict (key) do update set value = excluded.value;
+      r := pg_temp.as_user('', 'select public.digest_summary(''wrong-token-wrong-token'')');
+      perform pg_temp.check('digest refuses a wrong token', r like 'ERR 42501%', r);
+      r := pg_temp.as_user('', 'select public.digest_summary(''short'')');
+      perform pg_temp.check('digest refuses a short token', r like 'ERR 42501%', r);
+      v := public.digest_summary(tok);
+      perform pg_temp.check('digest works with the right token and has the expected parts',
+        v ? 'week' and v ? 'waiting_leads' and v ? 'stuck_contracts' and v ? 'revenue_target');
+      perform pg_temp.check('digest lists company names but never emails or phones',
+        v::text like '%TEST Digest Co%' and v::text !~* '@|447700900999|"phone"|"email"|"contact"');
+      r := pg_temp.as_user(founder_email, 'select value from public.private_config');
+      perform pg_temp.check('logged-in users cannot read private_config', r like 'ERR 42501%', r);
+      r := pg_temp.as_user(owner_email, 'select value from public.private_config');
+      perform pg_temp.check('even the owner cannot read private_config', r like 'ERR 42501%', r);
+      perform pg_temp.check('allowed user can read usage numbers',
+        (select pg_temp.count_as(founder_email, 'select public.db_usage()')) = 1);
+      r := pg_temp.as_user(stranger, 'select public.db_usage()');
+      perform pg_temp.check('a stranger cannot read usage numbers', r like 'ERR 42501%', r);
+      delete from public.leads where id = dl;
+      if saved is null then delete from public.private_config where key = 'digest_token';
+      else update public.private_config set value = saved where key = 'digest_token'; end if;
+    end;
+  end if;
+
   -- ---- clean up everything this script created ----
   delete from public.comments       where entity_id in (lid::text, lid2::text);
   delete from public.contracts      where contract_id like 'LG000101TEST123%';

@@ -1,0 +1,36 @@
+# Optional. Posts a short summary (counts and company names only) to Slack, Discord or Telegram.
+#   Weekdays 09:00 IST: daily digest.   Fridays 17:00 IST: weekly digest.
+# Does nothing unless you add the DIGEST_WEBHOOK_URL secret. See the README ("Chat digest").
+name: Chat digest
+
+on:
+  schedule:
+    - cron: '30 3 * * 1-4'    # Mon-Thu 09:00 IST  -> daily
+    - cron: '30 3 * * 5'      # Fri 09:00 IST      -> daily
+    - cron: '30 11 * * 5'     # Fri 17:00 IST      -> weekly
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'daily or weekly'
+        default: 'daily'
+
+permissions:
+  contents: read
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Post the digest
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          DIGEST_TOKEN: ${{ secrets.DIGEST_TOKEN }}
+          DIGEST_WEBHOOK_URL: ${{ secrets.DIGEST_WEBHOOK_URL }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DIGEST_MODE: ${{ github.event.inputs.mode || (github.event.schedule == '30 11 * * 5' && 'weekly') || 'daily' }}
+        run: node tools/digest.mjs
