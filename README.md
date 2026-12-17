@@ -28,7 +28,7 @@ both views, live updates and the "…is viewing Leads" indicator.
 | Leads | Search, multi-filter, sortable columns, one-click filter chips (and your own saved ones), bulk actions, side drawer with autosave, comments with @mentions, per-lead timeline, delete lead and all history. |
 | Contracts | Every contract: status (Promised / Sent / Viewed / Signed / Lost), sent date (auto-filled when you mark it Sent), offer, price x volume, linked lead, notes. A free **contract ID** is suggested for you. The founder approves a contract to send (owner gets a heads-up if you mark one Sent before approval). Signing stamps the signed date, which feeds revenue. Filters: Open, Needs approval, Waiting 7+ days, Signed, Lost. |
 | LinkedIn | Content calendar grouped by day (times in IST): account, topic, caption, asset and published links, checks required, "needs client consent". The founder can put a post on **Hold** or mark it **Ready**; the owner marks it **Posted**. Warns (does not block) about missing consent, caption or published link. Filters: Upcoming, Needs attention, Next 7 days, Posted. |
-| CSV | **Export** on Leads, Contracts and LinkedIn (exports what the filters show). **Import** (owner only) shows a preview first: new rows, changed fields as old → new, unchanged, and rows skipped with the reason. Rows are matched to existing ones (leads by email, then phone, then company + contact; contracts by contract ID; posts by date + time + account) so nothing is duplicated, and blank cells never erase data. Use *Back up first* in the preview if you like. |
+| CSV / Excel | **Export** on Leads, Contracts and LinkedIn (exports what the filters show). **Import** (owner only) takes a `.csv` or an Excel `.xlsx` file (pick the sheet; the file is read in the browser and never uploaded) and shows a preview first: new rows, changed fields as old → new, unchanged, and rows skipped with the reason. Rows are matched to existing ones so nothing is duplicated: leads by **email** (only rows without an email fall back to phone, then company + contact, so colleagues sharing a switchboard number stay separate); contracts by contract ID, else company; posts by date + time + account. Blank cells never erase data. A cell holding two phone numbers keeps the first and puts the rest in Notes; ICP fit accepts "A - Good fit" / "B - Possible" / "Exclude"; contract statuses "A. …" / "B. …" mean Sent / Promised, and new contracts get an ID generated. For new leads you can tick *put in Call next today* (workable classes only) and *priority from ICP fit*. Saving is done in batches of 200, so thousands of rows take seconds. Use *Back up first* in the preview if you like. |
 | Notes & rules | Call rules, scripts, booking slots, exit line (and any note you add). Both people read; only the owner edits. Also holds the **Usage** card (database size against the free 500 MB, row counts) and, on a real project, **Load / Remove demo data** so you can try everything with fake names first. |
 | Founder view | The founder's landing page. Revenue vs target, copy-paste **weekly update**, **Waiting on you** inbox (lead decisions, contracts to approve, LinkedIn posts on hold) with one-click Approve / Hold / Reject, comments and "Reviewed ✓", funnel, pipeline by class, this week vs target, 7/30-day trends, last-14-days dots, contracts waiting 7+ days, posts due today. The owner sees the same page read-only ("what the founder sees"). |
 | Roles | **Owner** edits everything. **Founder** reads everything, comments, sets the founder decision and targets. Enforced by the database, not just the screen. |
@@ -37,7 +37,7 @@ both views, live updates and the "…is viewing Leads" indicator.
 ## Run the tests
 
 ```
-node tests/run.mjs          # queue, dates, filters, founder numbers, inbox, summary, CSV, import merge, contract IDs, LinkedIn rules, digest text, demo data (67 tests)
+node tests/run.mjs          # queue, dates, filters, founder numbers, inbox, summary, CSV, import merge, contract IDs, LinkedIn rules, digest text, demo data (84 tests)
 ```
 
 Or open <http://localhost:8080/tests/> while the server runs. The **permission tests** are SQL: see step 6 below.
@@ -99,9 +99,9 @@ To turn it off, delete the `DIGEST_WEBHOOK_URL` secret. Webhook URLs and the tok
 - Every change is written to `activity_log` **by the database** (who, what, old → new), so it cannot be skipped.
 - "Delete lead and all history" (owner only) removes the person, calls, comments and every log trace.
 
-## CSV files and privacy
+## CSV and Excel files and privacy
 
-Exported and imported CSV files contain real contact details. Keep them out of this repository (the `.gitignore` already blocks `*.csv` except the fake files under `data/`) and delete them when you are done.
+`vendor/xlsx.mjs` is the SheetJS reader (v0.20.3, Apache-2.0), bundled so no outside server is contacted; it loads only when an Excel file is chosen. Exported and imported CSV and Excel files contain real contact details. Keep them out of this repository (the `.gitignore` already blocks `*.csv` except the fake files under `data/`, and `*.xlsx` / `*.xls`) and delete them when you are done.
 
 ## Privacy
 
@@ -143,7 +143,7 @@ js/local-backend.js   demo-mode database (browser only)
 js/state.js           data store + every action (optimistic updates, undo, live updates)
 js/app.js             shell, tabs, shortcuts
 js/views/             today.js leads.js founder.js contracts.js linkedin.js notes.js records.js importer.js login.js call.js
-js/utils/             queue.js leadfilter.js founder.js inbox.js summary.js csv.js importers.js contracts.js linkedin.js demoload.js dates.js format.js ui.js constants.js
+js/utils/             queue.js leadfilter.js founder.js inbox.js summary.js csv.js importers.js batch.js xlsx-read.js contracts.js linkedin.js demoload.js dates.js format.js ui.js constants.js
 supabase/schema.sql   tables, rules, triggers      supabase/tests.sql   permission tests
 supabase/migrations/  numbered upgrades (002 founder + snapshots, 003 digest + usage)
 .github/workflows/    keepalive.yml, digest.yml        tools/  serve.mjs, digest.mjs, digest-format.mjs
