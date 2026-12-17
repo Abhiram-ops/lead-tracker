@@ -3,7 +3,8 @@
 // Edits are optimistic (shown instantly, rolled back with a message if the database refuses).
 import { createBackend } from './supabase.js';
 import { toast } from './utils/ui.js';
-import { todayIST } from './utils/dates.js';
+import { todayIST, dayOf } from './utils/dates.js';
+import { buildInbox } from './utils/inbox.js';
 import { outcomePatch, snoozePatch } from './utils/queue.js';
 import { DEFAULT_TARGETS } from './utils/constants.js';
 import { fieldLabel } from './utils/format.js';
@@ -12,6 +13,7 @@ export const store = {
   backend: null,
   me: null,               // { email, role: 'owner'|'founder'|null, name, last_seen_at, mentions_read_at }
   leads: [], call_log: [], comments: [], activity_log: [], daily_counts: [], allowed_users: [],
+  contracts: [], linkedin_posts: [], reviews: [], daily_snapshots: [],
   settings: {},           // key -> value
   readOnly: false,        // founder "browse safely" switch
   peers: [],              // other people currently online: [{ email, name, view }]
@@ -71,7 +73,7 @@ export async function boot() {
 
 export async function loadAll() {
   const b = store.backend;
-  const [leads, calls, comments, activity, counts, users, settings] = await Promise.all([
+  const [leads, calls, comments, activity, counts, users, settings, contracts, posts, reviews, snaps] = await Promise.all([
     b.list('leads'),
     b.list('call_log', { order: ['at', false] }),
     b.list('comments', { order: ['created_at', true] }),
@@ -79,12 +81,20 @@ export async function loadAll() {
     b.list('daily_counts'),
     b.list('allowed_users'),
     b.list('settings'),
+    b.list('contracts'),
+    b.list('linkedin_posts'),
+    b.list('reviews', { order: ['at', true] }),
+    b.list('daily_snapshots', { order: ['day', false], limit: 60 }),
   ]);
-  Object.assign(store, { leads, call_log: calls, comments, activity_log: activity, daily_counts: counts, allowed_users: users });
+  Object.assign(store, {
+    leads, call_log: calls, comments, activity_log: activity, daily_counts: counts, allowed_users: users,
+    contracts, linkedin_posts: posts, reviews, daily_snapshots: snaps,
+  });
   store.settings = Object.fromEntries(settings.map((s) => [s.key, s.value]));
   store.seenAtLogin = store.me.last_seen_at || null;
   store.unsubscribe?.();
-  store.unsubscribe = b.subscribe(['leads', 'call_log', 'comments', 'activity_log', 'daily_counts', 'settings'], onRemote);
+  store.unsubscribe = b.subscribe(
+    ['leads', 'call_log', 'comments', 'activity_log', 'daily_counts', 'settings', 'contracts', 'linkedin_posts', 'reviews'], onRemote);
 }
 
 export async function signOut() { await store.backend.signOut(); location.reload(); }
@@ -275,13 +285,49 @@ export async function bumpCount(metric, delta) {
   }
 }
 
-export async function setTarget(metric, value) {
-  const next = { ...targets(), [metric]: Math.max(0, Math.round(Number(value) || 0)) };
-  const prev = store.settings.targets;
-  store.settings.targets = next;
+/** Save one setting (shown at once, rolled back with a message if refused). */
+export async function setSetting(key, value) {
+  const prev = store.settings[key];
+  store.settings[key] = value;
   emit('settings');
-  try { await store.backend.upsert('settings', [{ key: 'targets', value: next }], 'key'); }
-  catch (err) { store.settings.targets = prev; emit('settings'); toast(friendly(err), { kind: 'error' }); }
+  try { await store.backend.upsert('settings', [{ key, value }], 'key'); }
+  catch (err) { store.settings[key] = prev; emit('settings'); toast(friendly(err), { kind: 'error' }); }
+}
+
+export const setTarget = (metric, value) =>
+  setSetting('targets', { ...targets(), [metric]: Math.max(0, Math.round(Number(value) || 0)) });
+
+export const revenueTarget = () => Number(store.settings.revenue_target) || 40000;
+
+// ---- founder decisions inbox -----------------------------------------------------------------
+export const inbox = () => buildInbox({
+  leads: store.leads, contracts: store.contracts, posts: store.linkedin_posts,
+  reviews: store.reviews, activity: store.activity_log, today: todayIST(),
+});
+
+/** One-click answer on an inbox item. `choice`: Approve/Hold/Reject (lead), approve (contract), Ready/Hold (post). */
+export async function decide(item, choice) {
+  if (item.kind === 'lead') return patchRow('leads', item.id, { founder_decision: choice });
+  if (item.kind === 'contract') return patchRow('contracts', item.id, { approved_to_send: true });
+  if (item.kind === 'post') return patchRow('linkedin_posts', item.id, { status: choice === 'Ready' ? 'Ready' : 'Hold for verification' });
+}
+
+export const addReview = (entity_type, entity_id) =>
+  addRow('reviews', { entity_type, entity_id: String(entity_id), reviewer: store.me.email });
+
+export const reviewOf = (entity_type, entity_id) =>
+  store.reviews.filter((r) => r.entity_type === entity_type && r.entity_id === String(entity_id))
+    .sort((a, b) => (a.at < b.at ? 1 : -1))[0] || null;
+
+/** Today's numbers, live (the daily snapshot only exists after 23:30 IST). Same keys as a snapshot. */
+export function liveMetrics() {
+  const day = todayIST();
+  return {
+    dials: store.call_log.filter((c) => c.outcome !== 'snooze' && dayOf(c.at) === day).length,
+    emails: countFor('emails'), invites: countFor('invites'), posts: countFor('posts'), chased: countFor('chased'),
+    contracts_sent: store.contracts.filter((c) => c.sent_date === day).length,
+    contracts_signed: store.contracts.filter((c) => c.signed_date === day).length,
+  };
 }
 
 // ---- presence ("Founder is viewing Leads") -----------------------------------------------------

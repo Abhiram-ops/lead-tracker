@@ -1,19 +1,21 @@
 // App shell: boots the data layer, shows login or the main screen, routes tabs, handles shortcuts.
-import { boot, store, on, signOut, setReadOnly, isFounder, isOwner, canEdit, startPresence, setPresenceView, unreadMentions } from './state.js';
+import { boot, store, on, signOut, setReadOnly, isFounder, isOwner, canEdit, startPresence, setPresenceView, unreadMentions, inbox } from './state.js';
 import { esc, $, $$, dialog, isTyping, toast } from './utils/ui.js';
 import { buildQueue } from './utils/queue.js';
 import { todayIST } from './utils/dates.js';
 import * as loginView from './views/login.js';
 import * as todayView from './views/today.js';
 import * as leadsView from './views/leads.js';
+import * as founderView from './views/founder.js';
 import { openCallDialog } from './views/call.js';
 
 // Tabs that exist so far. Later modules (Contracts, LinkedIn, Founder, Notes) are added here.
 const VIEWS = {
+  founder: { label: 'Founder view', mod: founderView },
   today: { label: 'Today', mod: todayView },
   leads: { label: 'Leads', mod: leadsView },
 };
-const DEFAULT_VIEW = { owner: 'today', founder: 'today' }; // founder will land on "founder" once that view exists
+const DEFAULT_VIEW = { owner: 'today', founder: 'founder' };
 
 const root = document.getElementById('app');
 let current = null; // { name, mod }
@@ -38,9 +40,11 @@ function renderShell() {
 function renderTop() {
   const { name } = route();
   const unread = unreadMentions().length;
+  const waiting = inbox().length;
   $('#tabs').innerHTML = Object.entries(VIEWS).map(([k, v]) => `
     <a class="tab" href="#/${k}" ${k === name ? 'aria-current="page"' : ''}>${v.label}${
-      k === 'today' && unread ? `<span class="badge-dot" aria-label="${unread} unread mentions">${unread}</span>` : ''}</a>`).join('');
+      k === 'today' && unread ? `<span class="badge-dot" aria-label="${unread} unread mentions">${unread}</span>` : ''}${
+      k === 'founder' && waiting ? `<span class="badge-dot" aria-label="${waiting} waiting on the founder">${waiting}</span>` : ''}</a>`).join('');
   const me = store.me;
   const peers = store.peers.map((p) => `${esc(p.name)} is viewing ${esc(p.view || 'the app')}`).join(' · ');
   $('#who').innerHTML = `

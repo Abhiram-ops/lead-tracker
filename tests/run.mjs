@@ -2,8 +2,9 @@
 // The same tests run in a browser at /tests/ when you start the local server.
 import { tests as queueTests } from './queue.test.js';
 import { tests as filterTests } from './leadfilter.test.js';
+import { tests as founderTests } from './founder.test.js';
 
-const all = [...queueTests, ...filterTests];
+const all = [...queueTests, ...filterTests, ...founderTests];
 
 const fmt = (v) => JSON.stringify(v);
 const assert = {

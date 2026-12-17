@@ -4,8 +4,8 @@ A small shared tracker for two people (the **owner** and the **founder**): today
 (coming) contracts, LinkedIn posts and a founder dashboard. Static site on GitHub Pages + a free Supabase
 project for the database and login. No paid services, no build step.
 
-> **Status: milestone 1 of 4.** Done: login, **Today**, **Leads**, the full database, permission tests.
-> Coming next: Founder view + Decisions inbox, Contracts, LinkedIn, CSV import/export, keep-alive and the daily digest.
+> **Status: milestone 2 of 4.** Done: login, **Today**, **Leads**, **Founder view** with the decisions inbox, the full database, daily snapshots, permission tests.
+> Coming next: Contracts and LinkedIn screens (CSV import/export), keep-alive and the daily digest.
 
 ## Try it right now (demo mode, no setup)
 
@@ -26,13 +26,14 @@ both views, live updates and the "…is viewing Leads" indicator.
 | Login | Email magic link (real mode) or pick a role (demo mode). Only allow-listed emails get in. |
 | Today | Progress ring and checklist (dials count themselves), editable targets, **Call next** queue (next 10 due, 9a/9b/9c never appear) with Called / No answer / Voicemail / Booked / Not interested / Snooze, @mentions for you, "what changed since you last looked". |
 | Leads | Search, multi-filter, sortable columns, one-click filter chips (and your own saved ones), bulk actions, side drawer with autosave, comments with @mentions, per-lead timeline, delete lead and all history. |
+| Founder view | The founder's landing page. Revenue vs target, copy-paste **weekly update**, **Waiting on you** inbox (lead decisions, contracts to approve, LinkedIn posts on hold) with one-click Approve / Hold / Reject, comments and "Reviewed ✓", funnel, pipeline by class, this week vs target, 7/30-day trends, last-14-days dots, contracts waiting 7+ days, posts due today. The owner sees the same page read-only ("what the founder sees"). |
 | Roles | **Owner** edits everything. **Founder** reads everything, comments, sets the founder decision and targets. Enforced by the database, not just the screen. |
 | Keyboard | `/` search · `n` new lead · `c` log a call · `?` help · `Esc` close |
 
 ## Run the tests
 
 ```
-node tests/run.mjs          # queue, dates, filters (24 tests)
+node tests/run.mjs          # queue, dates, filters, founder numbers, inbox, weekly summary (38 tests)
 ```
 
 Or open <http://localhost:8080/tests/> while the server runs. The **permission tests** are SQL: see step 6 below.
@@ -42,7 +43,9 @@ Or open <http://localhost:8080/tests/> while the server runs. The **permission t
 1. **Create the Supabase project.** Sign up free at <https://supabase.com>, create a project, wait for it to finish.
 2. **Create the tables.** Supabase > *SQL editor* > *New query*. Open `supabase/schema.sql`, change the two
    placeholder emails (`owner@example.com`, `founder@example.com`) to the real ones (lowercase), paste the whole
-   file and press **Run**.
+   file and press **Run**. Then open a new query, paste `supabase/migrations/002_founder.sql` and **Run** it too
+   (adds the daily snapshot at 23:30 IST; if it says pg_cron is unavailable, turn it on under *Database > Extensions*
+   and run the file again).
 3. **Connect the page.** Supabase > *Project Settings* > *API*. Copy the **Project URL** and the **anon public**
    key into `js/config.js`. The anon key is public by design; Row Level Security protects the data. **Never**
    paste the `service_role` key anywhere in this repo.
@@ -82,7 +85,7 @@ Lead contact details are personal data (UK and US contacts).
 
 ## Changing the database later
 
-`supabase/schema.sql` is **schema version 1**. Future changes are added as numbered files in
+`supabase/schema.sql` is **schema version 1**; `supabase/migrations/002_founder.sql` brings a project to **version 2**. Future changes are added as numbered files in
 `supabase/migrations/` (`002_…sql`, `003_…sql`), each ending with an insert into `schema_meta`. To upgrade an
 existing project, run only the migration files newer than the version shown by
 `select max(version) from schema_meta;`. Re-running `schema.sql` on an existing project is safe (it is idempotent),
@@ -104,9 +107,10 @@ js/supabase.js        the only code that talks to the database (real or demo)
 js/local-backend.js   demo-mode database (browser only)
 js/state.js           data store + every action (optimistic updates, undo, live updates)
 js/app.js             shell, tabs, shortcuts
-js/views/             today.js leads.js login.js call.js
-js/utils/             queue.js leadfilter.js dates.js format.js ui.js constants.js
+js/views/             today.js leads.js founder.js login.js call.js
+js/utils/             queue.js leadfilter.js founder.js inbox.js summary.js dates.js format.js ui.js constants.js
 supabase/schema.sql   tables, rules, triggers      supabase/tests.sql   permission tests
+supabase/migrations/  numbered upgrades (002 = founder tracking, snapshots)
 data/demo.json        fake data
 tests/                unit tests                   tools/serve.mjs     local server
 ```

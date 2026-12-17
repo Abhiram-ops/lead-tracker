@@ -505,5 +505,114 @@
    "new": "4",
    "ago_days": 2
   }
+ ],
+ "contracts": [
+  {
+   "company": "Meadowbrook Placeholder",
+   "lead": "l7",
+   "status": "Promised",
+   "price": 90,
+   "volume": 50,
+   "offer": "per_lead",
+   "approved": false
+  },
+  {
+   "company": "Redwood Imaginary Corp",
+   "lead": "l8",
+   "status": "Promised",
+   "price": 400,
+   "volume": 10,
+   "offer": "per_meeting",
+   "approved": false
+  },
+  {
+   "company": "Stonebridge Demoworks",
+   "lead": "l9",
+   "status": "Sent",
+   "sent_ago": 9,
+   "price": 120,
+   "volume": 40,
+   "offer": "per_lead",
+   "approved": true
+  },
+  {
+   "company": "Harborlight Fictional Inc",
+   "lead": "l3",
+   "status": "Viewed",
+   "sent_ago": 3,
+   "price": 350,
+   "volume": 12,
+   "offer": "per_meeting",
+   "approved": true
+  },
+  {
+   "company": "Silverpine Demo Group",
+   "lead": "l5",
+   "status": "Signed",
+   "sent_ago": 12,
+   "signed_ago": 6,
+   "price": 100,
+   "volume": 90,
+   "offer": "per_lead",
+   "approved": true
+  },
+  {
+   "company": "Ashgrove Specimen Ltd",
+   "lead": "l18",
+   "status": "Signed",
+   "sent_ago": 8,
+   "signed_ago": 2,
+   "price": 300,
+   "volume": 15,
+   "offer": "per_meeting",
+   "approved": true
+  }
+ ],
+ "posts": [
+  {
+   "day": 0,
+   "time": "10:00",
+   "account": "Company page",
+   "topic": "Case study: faster hiring",
+   "status": "Hold for verification",
+   "consent": true,
+   "caption": "Demo caption: how a fictional team cut time-to-hire."
+  },
+  {
+   "day": 0,
+   "time": "17:30",
+   "account": "Aman profile",
+   "topic": "Founder lesson of the week",
+   "status": "Ready",
+   "consent": false,
+   "caption": "Demo caption: one lesson from this week."
+  },
+  {
+   "day": 1,
+   "time": "09:30",
+   "account": "Company page",
+   "topic": "Customer quote",
+   "status": "Draft",
+   "consent": true,
+   "caption": "Demo caption: a fictional customer quote."
+  },
+  {
+   "day": 2,
+   "time": "11:00",
+   "account": "Aman profile",
+   "topic": "Behind the scenes",
+   "status": "Draft",
+   "consent": false,
+   "caption": "Demo caption."
+  },
+  {
+   "day": -1,
+   "time": "10:00",
+   "account": "Company page",
+   "topic": "Weekly tips",
+   "status": "Posted",
+   "consent": false,
+   "caption": "Demo caption."
+  }
  ]
 }

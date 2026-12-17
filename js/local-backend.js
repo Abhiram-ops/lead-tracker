@@ -308,6 +308,37 @@ async function seedFromDemo() {
       mentions: [...new Set([...body.matchAll(/@(owner|founder)\b/gi)].map((m) => m[1].toLowerCase()))] });
   }
   for (const d of demo.daily_counts) db.daily_counts.push({ id: crypto.randomUUID(), day: today, metric: d.metric, value: d.value });
+  // contracts, LinkedIn posts, and ~4 weeks of daily snapshots (weekdays only)
+  const ymd = (daysAgo) => addDays(today, -daysAgo);
+  const yymmdd = (day) => day.slice(2).replace(/-/g, '');
+  (demo.contracts || []).forEach((c, i) => {
+    const created = ymd(c.sent_ago ?? 0);
+    db.contracts.push({
+      id: crypto.randomUUID(), contract_id: `LG${yymmdd(created)}F9X2K8M${String(i + 1).padStart(3, '0')}`, lead_id: byKey[c.lead] || null,
+      company: c.company, status: c.status, sent_date: c.sent_ago != null ? ymd(c.sent_ago) : null, offer_type: c.offer,
+      unit_price: c.price, volume: c.volume, notes: null, approved_to_send: !!c.approved, approved_by: c.approved ? founder : null,
+      approved_at: c.approved ? iso(c.sent_ago ?? 1) : null, signed_date: c.signed_ago != null ? ymd(c.signed_ago) : null,
+      created_by: owner, created_at: iso(c.sent_ago ?? 1), updated_by: owner, updated_at: iso(c.signed_ago ?? c.sent_ago ?? 1),
+    });
+  });
+  for (const p of demo.posts || []) {
+    db.linkedin_posts.push({
+      id: crypto.randomUUID(), post_date: addDays(today, p.day), post_time: p.time + ':00', account: p.account, topic: p.topic,
+      status: p.status, checks_required: p.consent ? 'Client consent' : null, needs_client_consent: !!p.consent, caption: p.caption,
+      asset_url: null, published_url: null, created_by: owner, created_at: iso(5), updated_by: owner, updated_at: iso(2),
+    });
+  }
+  for (let i = 1; i <= 30; i++) {
+    const day = ymd(i);
+    const dow = new Date(day + 'T00:00:00Z').getUTCDay();
+    if (dow === 0 || dow === 6) continue;
+    const byClass = {};
+    db.leads.forEach((l) => { byClass[l.class || 'none'] = (byClass[l.class || 'none'] || 0) + 1; });
+    db.daily_snapshots.push({ day, created_at: iso(i, 18), metrics: {
+      dials: 28 + ((i * 7) % 38), emails: 8 + ((i * 3) % 14), invites: 10 + ((i * 5) % 18), posts: i % 3 === 0 ? 1 : 0, chased: i % 4,
+      contracts_sent: i % 6 === 0 ? 1 : 0, contracts_signed: i === 6 || i === 2 ? 1 : 0, leads_total: db.leads.length, leads_by_class: byClass,
+      pipeline_value: 0, signed_mtd: 0 } });
+  }
   // a few activity entries so the "what changed" panel has something to show on first load
   let n = 1;
   for (const a of demo.activity) {

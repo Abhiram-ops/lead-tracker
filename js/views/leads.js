@@ -23,7 +23,10 @@ export const openLeadId = () => (openId && openId !== 'new' ? openId : null);
 
 // ---- lifecycle ------------------------------------------------------------------------
 export function mount(host, arg) {
-  el = host; f = emptyFilter(); sort = { key: 'next_action_date', dir: 'asc' }; selected = new Set(); shown = PAGE;
+  el = host; f = emptyFilter();
+  const handed = sessionStorage.getItem('tracker.preset'); // set by the Founder view's "Open these leads"
+  if (handed) { sessionStorage.removeItem('tracker.preset'); const p = PRESETS.find((x) => x.id === handed); if (p) f = { ...emptyFilter(), ...p.f }; }
+  sort = { key: 'next_action_date', dir: 'asc' }; selected = new Set(); shown = PAGE;
   el.innerHTML = `
     <div class="page-head">
       <h1>Leads</h1>
