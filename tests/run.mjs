@@ -5,8 +5,9 @@ import { tests as filterTests } from './leadfilter.test.js';
 import { tests as founderTests } from './founder.test.js';
 import { tests as csvTests } from './csv.test.js';
 import { tests as digestTests } from './digest.test.js';
+import { tests as demoTests } from './demo.test.js';
 
-const all = [...queueTests, ...filterTests, ...founderTests, ...csvTests, ...digestTests];
+const all = [...queueTests, ...filterTests, ...founderTests, ...csvTests, ...digestTests, ...demoTests];
 
 const fmt = (v) => JSON.stringify(v);
 const assert = {

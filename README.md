@@ -4,8 +4,8 @@ A small shared tracker for two people (the **owner** and the **founder**): today
 (coming) contracts, LinkedIn posts and a founder dashboard. Static site on GitHub Pages + a free Supabase
 project for the database and login. No paid services, no build step.
 
-> **Status: milestone 3 of 4.** Done: login, **Today**, **Leads**, **Founder view** with the decisions inbox, **Contracts**, **LinkedIn**, CSV import/export, the full database, daily snapshots, permission tests.
-> Coming next: keep-alive GitHub Action, the optional daily/weekly chat digest, "Load demo data" in real mode, Notes/Rules.
+> **Status: all four milestones built.** Login, Today, Leads, Founder view with the decisions inbox, Contracts, LinkedIn, Notes & rules, usage card,
+> CSV import/export, daily snapshots, keep-alive, optional chat digest, permission tests. Still to do on your side: set it up on a real Supabase project (below).
 
 ## Try it right now (demo mode, no setup)
 
@@ -29,6 +29,7 @@ both views, live updates and the "…is viewing Leads" indicator.
 | Contracts | Every contract: status (Promised / Sent / Viewed / Signed / Lost), sent date (auto-filled when you mark it Sent), offer, price x volume, linked lead, notes. A free **contract ID** is suggested for you. The founder approves a contract to send (owner gets a heads-up if you mark one Sent before approval). Signing stamps the signed date, which feeds revenue. Filters: Open, Needs approval, Waiting 7+ days, Signed, Lost. |
 | LinkedIn | Content calendar grouped by day (times in IST): account, topic, caption, asset and published links, checks required, "needs client consent". The founder can put a post on **Hold** or mark it **Ready**; the owner marks it **Posted**. Warns (does not block) about missing consent, caption or published link. Filters: Upcoming, Needs attention, Next 7 days, Posted. |
 | CSV | **Export** on Leads, Contracts and LinkedIn (exports what the filters show). **Import** (owner only) shows a preview first: new rows, changed fields as old → new, unchanged, and rows skipped with the reason. Rows are matched to existing ones (leads by email, then phone, then company + contact; contracts by contract ID; posts by date + time + account) so nothing is duplicated, and blank cells never erase data. Use *Back up first* in the preview if you like. |
+| Notes & rules | Call rules, scripts, booking slots, exit line (and any note you add). Both people read; only the owner edits. Also holds the **Usage** card (database size against the free 500 MB, row counts) and, on a real project, **Load / Remove demo data** so you can try everything with fake names first. |
 | Founder view | The founder's landing page. Revenue vs target, copy-paste **weekly update**, **Waiting on you** inbox (lead decisions, contracts to approve, LinkedIn posts on hold) with one-click Approve / Hold / Reject, comments and "Reviewed ✓", funnel, pipeline by class, this week vs target, 7/30-day trends, last-14-days dots, contracts waiting 7+ days, posts due today. The owner sees the same page read-only ("what the founder sees"). |
 | Roles | **Owner** edits everything. **Founder** reads everything, comments, sets the founder decision and targets. Enforced by the database, not just the screen. |
 | Keyboard | `/` search (on the screen you are on) · `n` new lead / contract / post · `c` log a call · `?` help · `Esc` close |
@@ -36,7 +37,7 @@ both views, live updates and the "…is viewing Leads" indicator.
 ## Run the tests
 
 ```
-node tests/run.mjs          # queue, dates, filters, founder numbers, inbox, summary, CSV, import merge, contract IDs, LinkedIn rules (57 tests)
+node tests/run.mjs          # queue, dates, filters, founder numbers, inbox, summary, CSV, import merge, contract IDs, LinkedIn rules, digest text, demo data (67 tests)
 ```
 
 Or open <http://localhost:8080/tests/> while the server runs. The **permission tests** are SQL: see step 6 below.
@@ -48,7 +49,7 @@ Or open <http://localhost:8080/tests/> while the server runs. The **permission t
    placeholder emails (`owner@example.com`, `founder@example.com`) to the real ones (lowercase), paste the whole
    file and press **Run**. Then open a new query, paste `supabase/migrations/002_founder.sql` and **Run** it too
    (adds the daily snapshot at 23:30 IST; if it says pg_cron is unavailable, turn it on under *Database > Extensions*
-   and run the file again).
+   and run the file again). Then paste and run `supabase/migrations/003_digest_usage.sql` as well (usage card and the optional chat digest).
 3. **Connect the page.** Supabase > *Project Settings* > *API*. Copy the **Project URL** and the **anon public**
    key into `js/config.js`. The anon key is public by design; Row Level Security protects the data. **Never**
    paste the `service_role` key anywhere in this repo.
@@ -60,6 +61,33 @@ Or open <http://localhost:8080/tests/> while the server runs. The **permission t
    Open the site, sign in as the owner, then (in a private window) as the founder, and try both.
 6. **Run the permission tests.** Supabase *SQL editor*: paste `supabase/tests.sql`, Run. Expect every row to say
    `PASS`. It uses your two real allowed emails, creates a few `TEST` rows and removes them again.
+
+## Keep the free database awake (recommended)
+
+Supabase pauses free projects after about a week with no activity. The workflow `.github/workflows/keepalive.yml` calls the public `ping()` once a day.
+
+1. GitHub > your repo > *Settings* > *Secrets and variables* > *Actions* > **New repository secret**. Add `SUPABASE_URL` (the Project URL) and `SUPABASE_ANON_KEY` (the **anon public** key, never the service_role key).
+2. *Actions* tab > **Keep Supabase awake** > *Run workflow* once. A green tick means it works.
+
+GitHub switches scheduled workflows off after 60 days with no commits to the repo. If the Actions tab says so, press **Enable workflow**, or just push any small change.
+
+## Chat digest (optional)
+
+A short message to Slack, Discord or Telegram: what is waiting on the founder, contracts stuck 7+ days, posts due today, revenue. **Weekdays 09:00 IST** daily, **Fridays 17:00 IST** weekly (adds week vs target and the funnel).
+It contains **counts and company names only**: never emails, phone numbers, contact names, notes or captions.
+
+1. Make a webhook in your chat app (Slack: *Incoming Webhooks*; Discord: *channel settings > Integrations > Webhooks*; Telegram: create a bot with @BotFather, then the URL is `https://api.telegram.org/bot<TOKEN>/sendMessage`).
+2. Pick a long random word (20+ characters). In the Supabase SQL editor run, with your word in place of `YOUR-LONG-RANDOM-TOKEN`:
+   ```sql
+   insert into public.private_config (key, value)
+   values ('digest_token', encode(sha256(convert_to('YOUR-LONG-RANDOM-TOKEN', 'utf8')), 'hex'))
+   on conflict (key) do update set value = excluded.value;
+   ```
+   Only a fingerprint is stored. Without this word the public anon key gets nothing from `digest_summary`.
+3. Add repository secrets: `DIGEST_TOKEN` (the same word), `DIGEST_WEBHOOK_URL`, plus `SUPABASE_URL` and `SUPABASE_ANON_KEY` from above. Telegram also needs `TELEGRAM_CHAT_ID`.
+4. *Actions* > **Chat digest** > *Run workflow* to send a test. Without `DIGEST_WEBHOOK_URL` the workflow does nothing, so it is safe to leave in place.
+
+To turn it off, delete the `DIGEST_WEBHOOK_URL` secret. Webhook URLs and the token live only in GitHub secrets, never in this repo.
 
 ## Rules at a glance (enforced in `supabase/schema.sql`)
 
@@ -92,7 +120,7 @@ Lead contact details are personal data (UK and US contacts).
 
 ## Changing the database later
 
-`supabase/schema.sql` is **schema version 1**; `supabase/migrations/002_founder.sql` brings a project to **version 2**. Future changes are added as numbered files in
+`supabase/schema.sql` is **schema version 1**; `002_founder.sql` brings it to **version 2** and `003_digest_usage.sql` to **version 3**. Future changes are added as numbered files in
 `supabase/migrations/` (`002_…sql`, `003_…sql`), each ending with an insert into `schema_meta`. To upgrade an
 existing project, run only the migration files newer than the version shown by
 `select max(version) from schema_meta;`. Re-running `schema.sql` on an existing project is safe (it is idempotent),
@@ -114,10 +142,11 @@ js/supabase.js        the only code that talks to the database (real or demo)
 js/local-backend.js   demo-mode database (browser only)
 js/state.js           data store + every action (optimistic updates, undo, live updates)
 js/app.js             shell, tabs, shortcuts
-js/views/             today.js leads.js founder.js contracts.js linkedin.js records.js importer.js login.js call.js
-js/utils/             queue.js leadfilter.js founder.js inbox.js summary.js csv.js importers.js contracts.js linkedin.js dates.js format.js ui.js constants.js
+js/views/             today.js leads.js founder.js contracts.js linkedin.js notes.js records.js importer.js login.js call.js
+js/utils/             queue.js leadfilter.js founder.js inbox.js summary.js csv.js importers.js contracts.js linkedin.js demoload.js dates.js format.js ui.js constants.js
 supabase/schema.sql   tables, rules, triggers      supabase/tests.sql   permission tests
-supabase/migrations/  numbered upgrades (002 = founder tracking, snapshots)
+supabase/migrations/  numbered upgrades (002 founder + snapshots, 003 digest + usage)
+.github/workflows/    keepalive.yml, digest.yml        tools/  serve.mjs, digest.mjs, digest-format.mjs
 data/demo.json        fake data
 tests/                unit tests                   tools/serve.mjs     local server
 ```

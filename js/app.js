@@ -9,6 +9,7 @@ import * as leadsView from './views/leads.js';
 import * as founderView from './views/founder.js';
 import * as contractsView from './views/contracts.js';
 import * as linkedinView from './views/linkedin.js';
+import * as notesView from './views/notes.js';
 import { openCallDialog } from './views/call.js';
 
 // Tabs that exist so far. Later modules (Contracts, LinkedIn, Founder, Notes) are added here.
@@ -18,6 +19,7 @@ const VIEWS = {
   leads: { label: 'Leads', mod: leadsView },
   contracts: { label: 'Contracts', mod: contractsView },
   linkedin: { label: 'LinkedIn', mod: linkedinView },
+  notes: { label: 'Notes', mod: notesView },
 };
 const DEFAULT_VIEW = { owner: 'today', founder: 'founder' };
 

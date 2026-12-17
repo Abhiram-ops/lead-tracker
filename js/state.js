@@ -13,7 +13,7 @@ export const store = {
   backend: null,
   me: null,               // { email, role: 'owner'|'founder'|null, name, last_seen_at, mentions_read_at }
   leads: [], call_log: [], comments: [], activity_log: [], daily_counts: [], allowed_users: [],
-  contracts: [], linkedin_posts: [], reviews: [], daily_snapshots: [],
+  contracts: [], linkedin_posts: [], reviews: [], daily_snapshots: [], notes: [],
   settings: {},           // key -> value
   readOnly: false,        // founder "browse safely" switch
   peers: [],              // other people currently online: [{ email, name, view }]
@@ -75,7 +75,7 @@ export async function boot() {
 
 export async function loadAll() {
   const b = store.backend;
-  const [leads, calls, comments, activity, counts, users, settings, contracts, posts, reviews, snaps] = await Promise.all([
+  const [leads, calls, comments, activity, counts, users, settings, contracts, posts, reviews, snaps, notes] = await Promise.all([
     b.list('leads'),
     b.list('call_log', { order: ['at', false] }),
     b.list('comments', { order: ['created_at', true] }),
@@ -87,16 +87,17 @@ export async function loadAll() {
     b.list('linkedin_posts'),
     b.list('reviews', { order: ['at', true] }),
     b.list('daily_snapshots', { order: ['day', false], limit: 60 }),
+    b.list('notes', { order: ['sort', true] }),
   ]);
   Object.assign(store, {
     leads, call_log: calls, comments, activity_log: activity, daily_counts: counts, allowed_users: users,
-    contracts, linkedin_posts: posts, reviews, daily_snapshots: snaps,
+    contracts, linkedin_posts: posts, reviews, daily_snapshots: snaps, notes,
   });
   store.settings = Object.fromEntries(settings.map((s) => [s.key, s.value]));
   store.seenAtLogin = store.me.last_seen_at || null;
   store.unsubscribe?.();
   store.unsubscribe = b.subscribe(
-    ['leads', 'call_log', 'comments', 'activity_log', 'daily_counts', 'settings', 'contracts', 'linkedin_posts', 'reviews'], onRemote);
+    ['leads', 'call_log', 'comments', 'activity_log', 'daily_counts', 'settings', 'contracts', 'linkedin_posts', 'reviews', 'notes'], onRemote);
 }
 
 export async function signOut() { await store.backend.signOut(); location.reload(); }
@@ -109,7 +110,7 @@ export function setReadOnly(on_) {
 
 // ---- remote changes (the other person's edits, or our own echo) ---------------------------
 const recentEdits = new Map(); // "table:id:field" -> { value, at }
-const rowKey = (table, r) => (table === 'daily_counts' ? `${r.day}|${r.metric}` : table === 'settings' ? r.key : r.id);
+const rowKey = (table, r) => (table === 'daily_counts' ? `${r.day}|${r.metric}` : table === 'settings' ? r.key : table === 'notes' ? r.slug : r.id);
 
 function onRemote({ table, type, row, old }) {
   if (table === 'settings') {
@@ -216,6 +217,52 @@ export function deleteLeadsWithUndo(ids) {
       toast(`Could not delete: ${friendly(err)}`, { kind: 'error' });
     }
   }, UNDO_MS);
+}
+
+// ---- notes (keyed by slug, not id) -------------------------------------------------------------
+export async function saveNote(slug, patch) {
+  const i = store.notes.findIndex((n) => n.slug === slug);
+  if (i < 0) return;
+  const before = store.notes[i];
+  store.notes[i] = { ...before, ...patch };
+  emit('notes', { local: true });
+  try {
+    const saved = await store.backend.update('notes', slug, patch);
+    if (saved) { const j = store.notes.findIndex((n) => n.slug === slug); if (j >= 0) store.notes[j] = { ...store.notes[j], ...saved }; emit('notes', { local: true }); }
+  } catch (err) {
+    const j = store.notes.findIndex((n) => n.slug === slug);
+    if (j >= 0) store.notes[j] = before;
+    emit('notes', { local: true });
+    toast(friendly(err), { kind: 'error' });
+    throw err;
+  }
+}
+
+export async function addNote(title) {
+  const base = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'note';
+  let slug = base;
+  for (let n = 2; store.notes.some((x) => x.slug === slug); n++) slug = `${base}-${n}`;
+  const sort = Math.max(0, ...store.notes.map((n) => n.sort || 0)) + 1;
+  try {
+    const saved = await store.backend.insert('notes', { slug, title: title.trim(), body: '', sort });
+    if (!store.notes.some((n) => n.slug === slug)) store.notes.push(saved);
+    emit('notes', { local: true });
+    return saved;
+  } catch (err) { toast(friendly(err), { kind: 'error' }); throw err; }
+}
+
+/** Delete rows straight away (no undo window). Used only by "Remove demo data", after a typed confirmation. */
+export async function removeRowsNow(table, ids) {
+  for (const id of ids) {
+    await store.backend.remove(table, id);
+    store[table] = store[table].filter((r) => r.id !== id);
+  }
+  emit(table, { type: 'DELETE' });
+}
+
+/** Database size and row counts for the Usage card. Resolves to null if migration 003 has not been run. */
+export async function getUsage() {
+  try { return await store.backend.rpc('db_usage'); } catch { return null; }
 }
 
 /** Delete one contract or LinkedIn post (owner only) with the same 8-second undo as leads. */

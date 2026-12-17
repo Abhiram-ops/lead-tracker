@@ -146,6 +146,7 @@ export async function createLocalBackend() {
         if (pk(table) === 'id' && !r.id) r.id = crypto.randomUUID();
         if (table === 'leads') Object.assign(r, { company: '', ticket_over_5k: 'Unknown', priority: 2, ...r });
         if (table === 'contracts') Object.assign(r, { company: '', status: 'Promised', approved_to_send: false, ...r });
+        if (table === 'contracts' && r.status === 'Signed' && !r.signed_date) r.signed_date = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
         if (table === 'linkedin_posts') Object.assign(r, { status: 'Draft', needs_client_consent: false, post_time: '09:00:00', ...r });
         if (table === 'comments') {
           r.author_email = actor(); r.created_at = new Date().toISOString();
@@ -209,6 +210,10 @@ export async function createLocalBackend() {
 
     async rpc(name, args = {}) {
       if (name === 'ping') return new Date().toISOString();
+      if (name === 'db_usage') {
+        const rows = Object.fromEntries(['leads', 'contracts', 'linkedin_posts', 'call_log', 'comments', 'activity_log', 'daily_snapshots'].map((t) => [t, db[t].length]));
+        return { db_bytes: 8_500_000 + JSON.stringify(db).length, limit_bytes: 524288000, rows };
+      }
       if (name === 'touch_me') {
         return mutate((events) => {
           const u = db.allowed_users.find((x) => x.email === sessionEmail());

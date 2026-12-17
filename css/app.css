@@ -178,3 +178,9 @@ kbd { color: var(--text); background: var(--surface-2); border: 1px solid var(--
 /* ---- grouped tables, import preview ---- */
 tr.group th { background: var(--surface-2); text-transform: none; letter-spacing: 0; font-size: .85rem; color: var(--text); padding: 6px 12px; }
 .field input[type=file] { padding: 6px; }
+
+/* ---- notes, usage ---- */
+.note-body { width: 100%; min-height: 160px; resize: vertical; font: inherit; line-height: 1.45; }
+.bar i.warn { background: var(--warn); }
+.usage-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 14px; margin-top: 10px; }
+.usage-rows > div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); padding: 3px 0; }
