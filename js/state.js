@@ -1,0 +1,296 @@
+// The app's in-memory copy of the data, plus every action that changes it.
+// Views read `store` and call the functions below; they never talk to the backend directly.
+// Edits are optimistic (shown instantly, rolled back with a message if the database refuses).
+import { createBackend } from './supabase.js';
+import { toast } from './utils/ui.js';
+import { todayIST } from './utils/dates.js';
+import { outcomePatch, snoozePatch } from './utils/queue.js';
+import { DEFAULT_TARGETS } from './utils/constants.js';
+import { fieldLabel } from './utils/format.js';
+
+export const store = {
+  backend: null,
+  me: null,               // { email, role: 'owner'|'founder'|null, name, last_seen_at, mentions_read_at }
+  leads: [], call_log: [], comments: [], activity_log: [], daily_counts: [], allowed_users: [],
+  settings: {},           // key -> value
+  readOnly: false,        // founder "browse safely" switch
+  peers: [],              // other people currently online: [{ email, name, view }]
+  ready: false,
+  seenAtLogin: null,      // last_seen_at when this session began (for the catch-up panel)
+};
+
+// ---- tiny event bus -----------------------------------------------------------
+const bus = new EventTarget();
+export const on = (table, fn) => {
+  const h = (e) => fn(e.detail);
+  bus.addEventListener(table, h);
+  return () => bus.removeEventListener(table, h);
+};
+const emit = (table, detail = {}) => bus.dispatchEvent(new CustomEvent(table, { detail }));
+
+// ---- who can do what (mirrors the database rules; the database is the real guard) ----
+const FOUNDER_EDIT = {
+  leads: ['founder_decision'], contracts: ['approved_to_send'], linkedin_posts: ['status'], settings: '*',
+};
+export const isOwner = () => store.me?.role === 'owner';
+export const isFounder = () => store.me?.role === 'founder';
+export function canEdit(table, field) {
+  if (!store.me?.role) return false;
+  if (isFounder() && store.readOnly) return false;
+  if (isOwner()) return true;
+  const f = FOUNDER_EDIT[table];
+  return f === '*' || (!!f && (!field || f.includes(field)));
+}
+export const canComment = () => !!store.me?.role && !(isFounder() && store.readOnly);
+
+export const nameOf = (email) => store.allowed_users.find((u) => u.email === email)?.name || email || 'Someone';
+export const leadById = (id) => store.leads.find((l) => l.id === id);
+
+export function friendly(err) {
+  const c = err?.code;
+  if (c === '42501') return "You don't have permission to do that.";
+  if (c === '23505') return 'That already exists (a lead with the same email?).';
+  if (c === '23514') return "That value isn't allowed (check the phone: digits only, country code first).";
+  return err?.message || 'Something went wrong.';
+}
+
+// ---- boot / load ---------------------------------------------------------------------
+export async function boot() {
+  store.backend = await createBackend();
+  store.me = await store.backend.getUser();
+  // Registered AFTER the first lookup so a normal page load never triggers a reload.
+  // Only reload when the sign-in state really flips (e.g. you signed in from the emailed link in another tab).
+  store.backend.onAuthChange((event) => {
+    if (event === 'SIGNED_IN' && !store.me) location.reload();
+    if (event === 'SIGNED_OUT' && store.me) location.reload();
+  });
+  store.readOnly = localStorage.getItem('tracker.readOnly') === '1';
+  if (store.me?.role) await loadAll();
+  store.ready = true;
+}
+
+export async function loadAll() {
+  const b = store.backend;
+  const [leads, calls, comments, activity, counts, users, settings] = await Promise.all([
+    b.list('leads'),
+    b.list('call_log', { order: ['at', false] }),
+    b.list('comments', { order: ['created_at', true] }),
+    b.list('activity_log', { order: ['at', false], limit: 500 }),
+    b.list('daily_counts'),
+    b.list('allowed_users'),
+    b.list('settings'),
+  ]);
+  Object.assign(store, { leads, call_log: calls, comments, activity_log: activity, daily_counts: counts, allowed_users: users });
+  store.settings = Object.fromEntries(settings.map((s) => [s.key, s.value]));
+  store.seenAtLogin = store.me.last_seen_at || null;
+  store.unsubscribe?.();
+  store.unsubscribe = b.subscribe(['leads', 'call_log', 'comments', 'activity_log', 'daily_counts', 'settings'], onRemote);
+}
+
+export async function signOut() { await store.backend.signOut(); location.reload(); }
+
+export function setReadOnly(on_) {
+  store.readOnly = !!on_;
+  localStorage.setItem('tracker.readOnly', on_ ? '1' : '0');
+  emit('ui');
+}
+
+// ---- remote changes (the other person's edits, or our own echo) ---------------------------
+const recentEdits = new Map(); // "table:id:field" -> { value, at }
+const rowKey = (table, r) => (table === 'daily_counts' ? `${r.day}|${r.metric}` : table === 'settings' ? r.key : r.id);
+
+function onRemote({ table, type, row, old }) {
+  if (table === 'settings') {
+    if (type === 'DELETE') delete store.settings[old.key]; else store.settings[row.key] = row.value;
+    return emit('settings');
+  }
+  const list = store[table];
+  if (!Array.isArray(list)) return;
+  const src = row || old;
+  const key = rowKey(table, src);
+  const i = list.findIndex((r) => rowKey(table, r) === key);
+  if (type === 'INSERT') {
+    if (i < 0) table === 'activity_log' ? list.unshift(row) : list.push(row);
+  } else if (type === 'UPDATE') {
+    if (i >= 0) { detectConflict(table, list[i], row); list[i] = { ...list[i], ...row }; } else list.push(row);
+  } else if (type === 'DELETE' && i >= 0) {
+    list.splice(i, 1);
+  }
+  emit(table, { type, row: src });
+}
+
+/** Both people edited the same field: the later write wins; tell whoever got overwritten. */
+function detectConflict(table, before, after) {
+  if (!after.updated_by || after.updated_by === store.me?.email) return;
+  for (const [k, edit] of [...recentEdits]) {
+    const [t, id, field] = k.split(':');
+    if (t !== table || id !== String(before.id) || Date.now() - edit.at > 120000) continue;
+    if (field in after && JSON.stringify(after[field]) !== JSON.stringify(edit.value)) {
+      const label = before.company || 'this item';
+      toast(`${nameOf(after.updated_by)} also changed ${fieldLabel(field)} on ${label}. Their value is now saved; yours stays in the activity log.`,
+        { kind: 'warn', ms: 9000 });
+    }
+    recentEdits.delete(k);
+  }
+}
+
+// ---- generic row actions ------------------------------------------------------------------
+/** Change fields on a row. Shows at once; rolls back with a message if refused. */
+export async function patchRow(table, id, patch) {
+  const list = store[table];
+  const i = list.findIndex((r) => r.id === id);
+  if (i < 0) return null;
+  const before = list[i];
+  list[i] = { ...before, ...patch };
+  for (const [f, v] of Object.entries(patch)) recentEdits.set(`${table}:${id}:${f}`, { value: v, at: Date.now() });
+  emit(table, { type: 'UPDATE', row: list[i], local: true });
+  try {
+    const saved = await store.backend.update(table, id, patch);
+    if (saved) {
+      const j = list.findIndex((r) => r.id === id);
+      if (j >= 0) list[j] = { ...list[j], ...saved };
+      emit(table, { type: 'UPDATE', row: list[j], local: true });
+    }
+    return saved;
+  } catch (err) {
+    const j = list.findIndex((r) => r.id === id);
+    if (j >= 0) list[j] = before;
+    for (const f of Object.keys(patch)) recentEdits.delete(`${table}:${id}:${f}`);
+    emit(table, { type: 'UPDATE', row: before, local: true });
+    toast(friendly(err), { kind: 'error' });
+    throw err;
+  }
+}
+
+export async function addRow(table, row) {
+  try {
+    const saved = await store.backend.insert(table, row);
+    const list = store[table];
+    if (!list.some((r) => r.id === saved.id)) list.push(saved);
+    emit(table, { type: 'INSERT', row: saved, local: true });
+    return saved;
+  } catch (err) {
+    toast(friendly(err), { kind: 'error' });
+    throw err;
+  }
+}
+
+// ---- leads --------------------------------------------------------------------------------
+const UNDO_MS = 8000;
+
+/** Delete leads and ALL their history, with an 8-second undo window before it becomes permanent. */
+export function deleteLeadsWithUndo(ids) {
+  const removed = store.leads.filter((l) => ids.includes(l.id));
+  if (!removed.length) return;
+  store.leads = store.leads.filter((l) => !ids.includes(l.id));
+  emit('leads', { type: 'DELETE' });
+  let undone = false;
+  const label = removed.length === 1 ? `"${removed[0].company || 'Lead'}"` : `${removed.length} leads`;
+  toast(`Deleting ${label} and all history…`, {
+    action: { label: 'Undo', fn: () => { undone = true; store.leads.push(...removed); emit('leads', { type: 'INSERT' }); toast('Restored.'); } },
+    ms: UNDO_MS,
+  });
+  setTimeout(async () => {
+    if (undone) return;
+    try {
+      for (const l of removed) await store.backend.rpc('delete_lead_cascade', { p_id: l.id });
+      const gone = new Set(ids);
+      store.call_log = store.call_log.filter((c) => !gone.has(c.lead_id));
+      store.comments = store.comments.filter((c) => !(c.entity_type === 'lead' && gone.has(c.entity_id)));
+      store.activity_log = store.activity_log.filter((a) => !gone.has(a.lead_id));
+      emit('call_log'); emit('comments'); emit('activity_log');
+    } catch (err) {
+      store.leads.push(...removed); emit('leads', { type: 'INSERT' });
+      toast(`Could not delete: ${friendly(err)}`, { kind: 'error' });
+    }
+  }, UNDO_MS);
+}
+
+// ---- calls ---------------------------------------------------------------------------------
+/** Log a call outcome for a lead and move its next-action date. */
+export async function logCall(lead, outcome, snoozeDays) {
+  const today = todayIST();
+  const patch = outcome === 'snooze' ? snoozePatch(snoozeDays, today) : outcomePatch(outcome, lead, today);
+  await addRow('call_log', { lead_id: lead.id, outcome, by_email: store.me.email, at: new Date().toISOString() });
+  await patchRow('leads', lead.id, patch);
+  return patch;
+}
+
+// ---- comments / mentions / catch-up ----------------------------------------------------------
+export const commentsFor = (type, id) =>
+  store.comments.filter((c) => c.entity_type === type && c.entity_id === id)
+    .sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
+
+export const addComment = (entity_type, entity_id, body) =>
+  addRow('comments', { entity_type, entity_id, body: body.trim(), author_email: store.me.email });
+
+export function unreadMentions() {
+  const me = store.me;
+  const since = me.mentions_read_at || '';
+  return store.comments
+    .filter((c) => (c.mentions || []).includes(me.role) && c.author_email !== me.email && c.created_at > since)
+    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+}
+
+export async function markMentionsRead() {
+  store.me.mentions_read_at = new Date().toISOString();
+  emit('comments');
+  await store.backend.rpc('touch_me', { p_mentions: true });
+}
+
+/** Changes by the other person since this user last clicked "Mark as seen". */
+export function changesSince() {
+  const me = store.me;
+  const since = store.seenAtLogin || new Date(Date.now() - 7 * 86400000).toISOString();
+  return store.activity_log.filter((a) => a.actor !== me.email && a.at > since);
+}
+
+export async function markSeen() {
+  store.seenAtLogin = new Date().toISOString();
+  store.me.last_seen_at = store.seenAtLogin;
+  emit('activity_log');
+  await store.backend.rpc('touch_me', { p_mentions: false });
+}
+
+// ---- daily counters and targets -----------------------------------------------------------------
+export const targets = () => ({ ...DEFAULT_TARGETS, ...(store.settings.targets || {}) });
+
+export function countFor(metric, day = todayIST()) {
+  return store.daily_counts.find((c) => c.day === day && c.metric === metric)?.value || 0;
+}
+
+export async function bumpCount(metric, delta) {
+  const day = todayIST();
+  const value = Math.max(0, countFor(metric, day) + delta);
+  const i = store.daily_counts.findIndex((c) => c.day === day && c.metric === metric);
+  const before = i >= 0 ? store.daily_counts[i] : null;
+  if (i >= 0) store.daily_counts[i] = { ...before, value }; else store.daily_counts.push({ day, metric, value });
+  emit('daily_counts', { local: true });
+  try {
+    await store.backend.upsert('daily_counts', [{ day, metric, value }], 'day,metric');
+  } catch (err) {
+    if (before) store.daily_counts[i] = before; else store.daily_counts = store.daily_counts.filter((c) => !(c.day === day && c.metric === metric));
+    emit('daily_counts', { local: true });
+    toast(friendly(err), { kind: 'error' });
+  }
+}
+
+export async function setTarget(metric, value) {
+  const next = { ...targets(), [metric]: Math.max(0, Math.round(Number(value) || 0)) };
+  const prev = store.settings.targets;
+  store.settings.targets = next;
+  emit('settings');
+  try { await store.backend.upsert('settings', [{ key: 'targets', value: next }], 'key'); }
+  catch (err) { store.settings.targets = prev; emit('settings'); toast(friendly(err), { kind: 'error' }); }
+}
+
+// ---- presence ("Founder is viewing Leads") -----------------------------------------------------
+let presence;
+export function startPresence(view) {
+  const state = { email: store.me.email, name: store.me.name || store.me.email, role: store.me.role, view };
+  presence = store.backend.presence('presence', state, (others) => { store.peers = others; emit('ui'); });
+}
+export const setPresenceView = (view) => presence?.update({
+  email: store.me.email, name: store.me.name || store.me.email, role: store.me.role, view,
+});
+

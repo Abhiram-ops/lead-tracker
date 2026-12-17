@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><title>Tracker tests</title><meta name="robots" content="noindex">
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; max-width: 760px; margin: 30px auto; padding: 0 16px; }
+    .pass::before { content: "PASS  "; color: #217a36; font-weight: 700; } .fail::before { content: "FAIL  "; color: #c0262d; font-weight: 700; }
+    li { list-style: none; margin: 4px 0; } pre { color: #c0262d; margin: 2px 0 8px 52px; white-space: pre-wrap; }
+    #sum { font-size: 1.2rem; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <h1>Tracker tests</h1>
+  <p id="sum">Running…</p>
+  <ul id="out"></ul>
+  <script type="module">
+    import { tests as queueTests } from './queue.test.js';
+    import { tests as filterTests } from './leadfilter.test.js';
+    const all = [...queueTests, ...filterTests];
+    const fmt = (v) => JSON.stringify(v);
+    const assert = {
+      ok(v, msg) { if (!v) throw new Error(msg || 'expected truthy'); },
+      eq(a, e) { if (fmt(a) !== fmt(e)) throw new Error(`expected ${fmt(e)}, got ${fmt(a)}`); },
+      near(a, e, eps = 1e-9) { if (Math.abs(a - e) > eps) throw new Error(`expected ~${e}, got ${a}`); },
+    };
+    let failed = 0;
+    const out = document.getElementById('out');
+    for (const t of all) {
+      const li = document.createElement('li');
+      try { await t.run(assert); li.className = 'pass'; li.textContent = t.name; }
+      catch (e) { failed++; li.className = 'fail'; li.textContent = t.name; const p = document.createElement('pre'); p.textContent = e.message; li.append(p); }
+      out.append(li);
+    }
+    document.getElementById('sum').textContent = failed ? `${failed} FAILED of ${all.length}` : `All ${all.length} tests passed`;
+  </script>
+</body>
+</html>

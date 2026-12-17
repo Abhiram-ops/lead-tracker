@@ -1,0 +1,509 @@
+{
+ "allowed_users": [
+  {
+   "email": "owner@demo.local",
+   "role": "owner",
+   "name": "Owner (Demo)"
+  },
+  {
+   "email": "founder@demo.local",
+   "role": "founder",
+   "name": "Founder (Demo)"
+  }
+ ],
+ "settings": {
+  "targets": {
+   "dials": 60,
+   "emails": 20,
+   "invites": 25,
+   "posts": 1,
+   "chased": 5
+  },
+  "revenue_target": 40000,
+  "timezone": "Asia/Kolkata"
+ },
+ "notes": [
+  {
+   "slug": "call-rules",
+   "title": "Call rules",
+   "body": "Demo text. Replace with your real call rules."
+  },
+  {
+   "slug": "scripts",
+   "title": "Scripts",
+   "body": ""
+  },
+  {
+   "slug": "booking-slots",
+   "title": "Booking slots",
+   "body": ""
+  },
+  {
+   "slug": "exit-line",
+   "title": "Exit line",
+   "body": ""
+  }
+ ],
+ "leads": [
+  {
+   "key": "l1",
+   "company": "Brightwater Demo Ltd",
+   "contact": "Priya Example",
+   "title": "Head of Talent",
+   "country": "UK",
+   "class": "3a",
+   "email": "priya.example@example.com",
+   "phone": "447700900101",
+   "icp_fit": "A",
+   "ticket_over_5k": "Yes",
+   "priority": 1,
+   "next_in": -3,
+   "touched_ago": 5,
+   "next_action": "Send pricing recap"
+  },
+  {
+   "key": "l2",
+   "company": "Northfield Sample Co",
+   "contact": "Tom Placeholder",
+   "title": "Engineering Manager",
+   "country": "UK",
+   "class": "2a",
+   "email": "tom.placeholder@example.com",
+   "phone": "447700900102",
+   "icp_fit": "B",
+   "ticket_over_5k": "Unknown",
+   "priority": 2,
+   "next_in": -1,
+   "touched_ago": 4,
+   "next_action": "Call again"
+  },
+  {
+   "key": "l3",
+   "company": "Harborlight Fictional Inc",
+   "contact": "Maya Testcase",
+   "title": "VP People",
+   "country": "US",
+   "class": "3c",
+   "email": "maya.testcase@example.com",
+   "phone": "12025550103",
+   "icp_fit": "A",
+   "ticket_over_5k": "Yes",
+   "priority": 1,
+   "next_in": 0,
+   "touched_ago": 2,
+   "next_action": "Intro call",
+   "founder_decision": "Hold",
+   "decision_by": "founder@demo.local"
+  },
+  {
+   "key": "l4",
+   "company": "Copperleaf Mockup LLC",
+   "contact": "Sam Sampleton",
+   "title": "Director of Operations",
+   "country": "US",
+   "class": "2b",
+   "email": "sam.sampleton@example.com",
+   "phone": "12025550104",
+   "icp_fit": "B",
+   "ticket_over_5k": "No",
+   "priority": 3,
+   "next_in": 0,
+   "touched_ago": 7,
+   "next_action": "Call again"
+  },
+  {
+   "key": "l5",
+   "company": "Silverpine Demo Group",
+   "contact": "Elena Faux",
+   "title": "Chief People Officer",
+   "country": "UK",
+   "class": "3b",
+   "email": "elena.faux@example.com",
+   "phone": "447700900105",
+   "icp_fit": "A",
+   "ticket_over_5k": "Yes",
+   "priority": 1,
+   "next_in": -2,
+   "touched_ago": 3,
+   "next_action": "Follow up"
+  },
+  {
+   "key": "l6",
+   "company": "Quillstone Sample Ltd",
+   "contact": "Raj Notreal",
+   "title": "Head of Engineering",
+   "country": "UK",
+   "class": "2c",
+   "email": "raj.notreal@example.com",
+   "phone": "447700900106",
+   "icp_fit": "B",
+   "ticket_over_5k": "Unknown",
+   "priority": 2,
+   "next_in": 0,
+   "touched_ago": 6,
+   "next_action": "Call again"
+  },
+  {
+   "key": "l7",
+   "company": "Meadowbrook Placeholder",
+   "contact": "Hannah Dummy",
+   "title": "Talent Lead",
+   "country": "UK",
+   "class": "3a",
+   "email": "hannah.dummy@example.com",
+   "phone": "447700900107",
+   "icp_fit": "A",
+   "ticket_over_5k": "Yes",
+   "priority": 2,
+   "next_in": 1,
+   "touched_ago": 1,
+   "next_action": "Send contract"
+  },
+  {
+   "key": "l8",
+   "company": "Redwood Imaginary Corp",
+   "contact": "Luis Fakename",
+   "title": "CTO",
+   "country": "US",
+   "class": "4",
+   "email": "luis.fakename@example.com",
+   "phone": "12025550108",
+   "icp_fit": "A",
+   "ticket_over_5k": "Yes",
+   "priority": 1,
+   "next_in": 2,
+   "touched_ago": 2,
+   "next_action": "Hold meeting"
+  },
+  {
+   "key": "l9",
+   "company": "Stonebridge Demoworks",
+   "contact": "Aisha Mockwell",
+   "title": "Head of HR",
+   "country": "UK",
+   "class": "5a",
+   "email": "aisha.mockwell@example.com",
+   "phone": "447700900109",
+   "icp_fit": "A",
+   "ticket_over_5k": "Yes",
+   "priority": 1,
+   "next_in": -5,
+   "touched_ago": 9,
+   "next_action": "Post-meeting follow up",
+   "founder_decision": "Approve",
+   "decision_by": "founder@demo.local"
+  },
+  {
+   "key": "l10",
+   "company": "Wildflower Sample Systems",
+   "contact": "Ben Illustrative",
+   "title": "Engineering Director",
+   "country": "UK",
+   "class": "5b",
+   "email": "ben.illustrative@example.com",
+   "phone": "447700900110",
+   "icp_fit": "B",
+   "ticket_over_5k": "No",
+   "priority": 3,
+   "next_in": null,
+   "touched_ago": 20
+  },
+  {
+   "key": "l11",
+   "company": "Ironwood Pretend Ltd",
+   "contact": "Chloe Sandbox",
+   "title": "Operations Director",
+   "country": "UK",
+   "class": "8",
+   "email": "chloe.sandbox@example.com",
+   "phone": "447700900111",
+   "icp_fit": "Exclude",
+   "ticket_over_5k": "No",
+   "priority": 3,
+   "next_in": null,
+   "touched_ago": 30
+  },
+  {
+   "key": "l12",
+   "company": "Lakeside Testing Co",
+   "contact": "Dan Specimen",
+   "title": "Head of Product",
+   "country": "US",
+   "class": "9a",
+   "email": "dan.specimen@example.com",
+   "phone": "12025550112",
+   "icp_fit": "Exclude",
+   "ticket_over_5k": "No",
+   "priority": 3,
+   "next_in": -10,
+   "touched_ago": 15,
+   "notes": "Asked not to be contacted."
+  },
+  {
+   "key": "l13",
+   "company": "Maplewood Fiction Ltd",
+   "contact": "Grace Hypothetical",
+   "title": "Finance Director",
+   "country": "UK",
+   "class": "9b",
+   "email": "grace.hypothetical@example.com",
+   "phone": "447700900113",
+   "icp_fit": "B",
+   "ticket_over_5k": "Unknown",
+   "priority": 3,
+   "next_in": -4,
+   "touched_ago": 12
+  },
+  {
+   "key": "l14",
+   "company": "Oakhaven Dummydata Inc",
+   "contact": "Victor Samplesmith",
+   "title": "Chief Marketing Officer",
+   "country": "US",
+   "class": "9c",
+   "email": "victor.samplesmith@example.com",
+   "phone": "12025550114",
+   "icp_fit": "Exclude",
+   "ticket_over_5k": "No",
+   "priority": 3,
+   "next_in": -6,
+   "touched_ago": 11
+  },
+  {
+   "key": "l15",
+   "company": "Pinecrest Mock Partners",
+   "contact": "Nora Lorem",
+   "title": "Head of Talent Acquisition",
+   "country": "UK",
+   "class": "2a",
+   "email": "nora.lorem@example.com",
+   "phone": "447700900115",
+   "icp_fit": "A",
+   "ticket_over_5k": "Unknown",
+   "priority": 2,
+   "next_in": 0,
+   "touched_ago": 8,
+   "next_action": "Call again"
+  },
+  {
+   "key": "l16",
+   "company": "Foxglove Fakeco Ltd",
+   "contact": "Omar Ipsum",
+   "title": "Engineering Manager",
+   "country": "UK",
+   "class": "3d",
+   "email": "omar.ipsum@example.com",
+   "phone": "447700900116",
+   "icp_fit": "B",
+   "ticket_over_5k": "Unknown",
+   "priority": 2,
+   "next_in": 3,
+   "touched_ago": 2,
+   "next_action": "Check auto-reply"
+  },
+  {
+   "key": "l17",
+   "company": "Driftwood Exemplar Inc",
+   "contact": "Tessa Dolor",
+   "title": "Director of People",
+   "country": "US",
+   "class": "2b",
+   "email": "tessa.dolor@example.com",
+   "phone": "12025550117",
+   "icp_fit": "B",
+   "ticket_over_5k": "No",
+   "priority": 2,
+   "next_in": -1,
+   "touched_ago": 5,
+   "next_action": "Call again"
+  },
+  {
+   "key": "l18",
+   "company": "Ashgrove Specimen Ltd",
+   "contact": "Ian Amet",
+   "title": "Head of Operations",
+   "country": "UK",
+   "class": "3a",
+   "email": "ian.amet@example.com",
+   "phone": "447700900118",
+   "icp_fit": "A",
+   "ticket_over_5k": "Yes",
+   "priority": 2,
+   "next_in": 0,
+   "touched_ago": 3,
+   "next_action": "Send case study"
+  },
+  {
+   "key": "l19",
+   "company": "Bluebell Demo Holdings",
+   "contact": "Zoe Consectetur",
+   "title": "CTO",
+   "country": "US",
+   "class": "2a",
+   "email": "zoe.consectetur@example.com",
+   "phone": "12025550119",
+   "icp_fit": "A",
+   "ticket_over_5k": "Unknown",
+   "priority": 1,
+   "next_in": 0,
+   "touched_ago": 4,
+   "next_action": "Call again"
+  },
+  {
+   "key": "l20",
+   "company": "Cedarwood Placeholder Co",
+   "contact": "Kai Adipiscing",
+   "title": "VP Engineering",
+   "country": "US",
+   "class": "5c",
+   "email": "kai.adipiscing@example.com",
+   "phone": "12025550120",
+   "icp_fit": "Exclude",
+   "ticket_over_5k": "No",
+   "priority": 3,
+   "next_in": null,
+   "touched_ago": 25
+  },
+  {
+   "key": "l21",
+   "company": "Elmstead Sample Labs",
+   "contact": "Lena Elit",
+   "title": "Head of HR",
+   "country": "UK",
+   "class": "2c",
+   "email": "lena.elit@example.com",
+   "phone": "447700900121",
+   "icp_fit": "B",
+   "ticket_over_5k": "Unknown",
+   "priority": 3,
+   "next_in": 0,
+   "touched_ago": 9,
+   "next_action": "Call again"
+  },
+  {
+   "key": "l22",
+   "company": "Fernhill Mock Industries",
+   "contact": "Marco Sed",
+   "title": "Talent Partner",
+   "country": "UK",
+   "class": "3b",
+   "email": "marco.sed@example.com",
+   "phone": "447700900122",
+   "icp_fit": "A",
+   "ticket_over_5k": "Yes",
+   "priority": 2,
+   "next_in": 4,
+   "touched_ago": 1,
+   "next_action": "Follow up"
+  },
+  {
+   "key": "l23",
+   "company": "Greystone Fictive Ltd",
+   "contact": "Nia Eiusmod",
+   "title": "Engineering Manager",
+   "country": "UK",
+   "class": null,
+   "email": "nia.eiusmod@example.com",
+   "phone": "447700900123",
+   "priority": 2,
+   "next_in": null
+  },
+  {
+   "key": "l24",
+   "company": "Hollybush Demo Group",
+   "contact": "Oscar Tempor",
+   "title": "Director of Talent",
+   "country": "US",
+   "class": "2a",
+   "email": "oscar.tempor@example.com",
+   "phone": "12025550124",
+   "icp_fit": "B",
+   "ticket_over_5k": "Unknown",
+   "priority": 2,
+   "next_in": 0,
+   "touched_ago": 6,
+   "next_action": "Call again"
+  }
+ ],
+ "dials_today": 14,
+ "call_log": [
+  {
+   "lead": "l1",
+   "outcome": "called",
+   "ago_days": 5
+  },
+  {
+   "lead": "l2",
+   "outcome": "no_answer",
+   "ago_days": 4
+  },
+  {
+   "lead": "l5",
+   "outcome": "voicemail",
+   "ago_days": 3
+  },
+  {
+   "lead": "l9",
+   "outcome": "called",
+   "ago_days": 9
+  }
+ ],
+ "comments": [
+  {
+   "lead": "l3",
+   "by": "founder",
+   "body": "@owner can we get a decision-maker on the next call before I approve this one?",
+   "ago_days": 1
+  },
+  {
+   "lead": "l9",
+   "by": "owner",
+   "body": "@founder meeting went well, waiting for your go-ahead on pricing.",
+   "ago_days": 1
+  }
+ ],
+ "daily_counts": [
+  {
+   "metric": "emails",
+   "value": 8
+  },
+  {
+   "metric": "invites",
+   "value": 11
+  },
+  {
+   "metric": "posts",
+   "value": 0
+  },
+  {
+   "metric": "chased",
+   "value": 1
+  }
+ ],
+ "activity": [
+  {
+   "lead": "l3",
+   "by": "founder",
+   "field": "founder_decision",
+   "old": null,
+   "new": "Hold",
+   "ago_days": 1
+  },
+  {
+   "lead": "l5",
+   "by": "owner",
+   "field": "class",
+   "old": "3a",
+   "new": "3b",
+   "ago_days": 1
+  },
+  {
+   "lead": "l8",
+   "by": "owner",
+   "field": "class",
+   "old": "3a",
+   "new": "4",
+   "ago_days": 2
+  }
+ ]
+}
