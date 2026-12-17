@@ -7,3 +7,7 @@ node_modules/
 # real exports/imports: never commit
 *.csv
 !data/*.csv
+
+# Real spreadsheets contain real contacts: never commit them
+*.xlsx
+*.xls
