@@ -22,7 +22,8 @@ create table if not exists public.allowed_users (
   mentions_read_at timestamptz
 );
 
--- >>> EDIT THESE TWO EMAILS (lowercase) before logging in <<<
+-- Placeholders only. Do NOT put real emails in this file (the repo is public).
+-- After running this file, set the real ones with supabase/allow-list.example.sql in the SQL editor.
 insert into public.allowed_users (email, role, name) values
   ('owner@example.com',   'owner',   'Owner (edit me)'),
   ('founder@example.com', 'founder', 'Founder (edit me)')

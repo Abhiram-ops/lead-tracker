@@ -45,14 +45,14 @@ Or open <http://localhost:8080/tests/> while the server runs. The **permission t
 ## Set up the real thing (about 15 minutes)
 
 1. **Create the Supabase project.** Sign up free at <https://supabase.com>, create a project, wait for it to finish.
-2. **Create the tables.** Supabase > *SQL editor* > *New query*. Open `supabase/schema.sql`, change the two
-   placeholder emails (`owner@example.com`, `founder@example.com`) to the real ones (lowercase), paste the whole
-   file and press **Run**. Then open a new query, paste `supabase/migrations/002_founder.sql` and **Run** it too
+2. **Create the tables.** Supabase > *SQL editor* > *New query*. Paste the whole of `supabase/schema.sql` (leave it exactly as it is) and press **Run**. Then open a new query, paste `supabase/migrations/002_founder.sql` and **Run** it too
    (adds the daily snapshot at 23:30 IST; if it says pg_cron is unavailable, turn it on under *Database > Extensions*
    and run the file again). Then paste and run `supabase/migrations/003_digest_usage.sql` as well (usage card and the optional chat digest).
+   **Then set who may sign in:** new query, paste `supabase/allow-list.example.sql`, replace the two example emails with the real ones, **Run**. Do this in the editor only; do not save real emails into any file in this repo (it is public).
 3. **Connect the page.** Supabase > *Project Settings* > *API*. Copy the **Project URL** and the **anon public**
    key into `js/config.js`. The anon key is public by design; Row Level Security protects the data. **Never**
-   paste the `service_role` key anywhere in this repo.
+   paste the `service_role` key anywhere in this repo. Then run `node tools/check.mjs`: it confirms the project answers, that visitors
+   with only the public key cannot read your leads, and which migrations are applied.
 4. **Turn on magic-link login.** Supabase > *Authentication* > *Providers* > Email: enabled (leave "Confirm email" on).
    *Authentication* > *URL configuration*: set **Site URL** to your GitHub Pages address
    (`https://YOUR-NAME.github.io/YOUR-REPO/`) and add it under **Redirect URLs**. Leave sign-ups enabled:
@@ -60,7 +60,7 @@ Or open <http://localhost:8080/tests/> while the server runs. The **permission t
 5. **Publish.** Push to GitHub, then *Settings* > *Pages* > deploy from branch `main`, folder `/ (root)`.
    Open the site, sign in as the owner, then (in a private window) as the founder, and try both.
 6. **Run the permission tests.** Supabase *SQL editor*: paste `supabase/tests.sql`, Run. Expect every row to say
-   `PASS`. It uses your two real allowed emails, creates a few `TEST` rows and removes them again.
+   `PASS`. It uses your two real allowed emails (from the allow-list you set), creates a few `TEST` rows and removes them again.
 
 ## Keep the free database awake (recommended)
 
