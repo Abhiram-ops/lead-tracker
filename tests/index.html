@@ -17,7 +17,8 @@
     import { tests as queueTests } from './queue.test.js';
     import { tests as filterTests } from './leadfilter.test.js';
     import { tests as founderTests } from './founder.test.js';
-    const all = [...queueTests, ...filterTests, ...founderTests];
+    import { tests as csvTests } from './csv.test.js';
+    const all = [...queueTests, ...filterTests, ...founderTests, ...csvTests];
     const fmt = (v) => JSON.stringify(v);
     const assert = {
       ok(v, msg) { if (!v) throw new Error(msg || 'expected truthy'); },

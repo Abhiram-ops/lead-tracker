@@ -3,3 +3,7 @@ node_modules/
 *.local
 .DS_Store
 .claude/
+
+# real exports/imports: never commit
+*.csv
+!data/*.csv
