@@ -1,4 +1,4 @@
-// Sign-in screen. Real mode: email magic link. Demo mode: pick a fake user.
+// Sign-in screen. Real mode: email + password. Demo mode: pick a fake user.
 import { store } from '../state.js';
 import { esc, $ } from '../utils/ui.js';
 
@@ -9,11 +9,13 @@ export function mount(root) {
       <div class="card">
         <h1>Lead Tracker</h1>
         ${demo ? demoForm() : `
-          <p class="muted">Sign in with your email. We'll send you a one-time link; no password needed.</p>
+          <p class="muted">Sign in with your email and password.</p>
           <form id="login-form" class="stack" novalidate>
             <label class="field"><span>Email</span>
-              <input type="email" id="email" autocomplete="email" required placeholder="you@company.com"></label>
-            <button class="btn btn-primary" id="send">Email me a sign-in link</button>
+              <input type="email" id="email" name="username" autocomplete="username" required placeholder="you@company.com"></label>
+            <label class="field"><span>Password</span>
+              <input type="password" id="password" name="password" autocomplete="current-password" required></label>
+            <button class="btn btn-primary" id="send">Sign in</button>
             <p id="msg" class="small" role="status"></p>
           </form>`}
       </div>
@@ -34,11 +36,14 @@ export function mount(root) {
     const email = $('#email', root).value.trim();
     const msg = $('#msg', root);
     if (!/^\S+@\S+\.\S+$/.test(email)) { msg.textContent = 'Enter a valid email address.'; msg.className = 'small overdue'; return; }
+    const password = $('#password', root).value;
+    if (!password) { msg.textContent = 'Enter your password.'; msg.className = 'small overdue'; return; }
     $('#send', root).disabled = true;
     try {
-      await store.backend.signIn(email);
+      await store.backend.signIn(email, password);
       msg.className = 'small muted';
-      msg.textContent = 'If that email is on the allow-list, a sign-in link is on its way. Check your inbox (and spam).';
+      msg.textContent = 'Signing in…';
+      location.reload();
     } catch (err) {
       msg.className = 'small overdue';
       msg.textContent = err.message;

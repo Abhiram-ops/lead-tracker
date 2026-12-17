@@ -23,7 +23,7 @@ both views, live updates and the "…is viewing Leads" indicator.
 
 | Area | What you can do |
 |---|---|
-| Login | Email magic link (real mode) or pick a role (demo mode). Only allow-listed emails get in. |
+| Login | Email + password (real mode) or pick a role (demo mode). Only allow-listed emails get in. Each person can change their own password with the **Password** button. |
 | Today | Progress ring and checklist (dials count themselves), editable targets, **Call next** queue (next 10 due, 9a/9b/9c never appear) with Called / No answer / Voicemail / Booked / Not interested / Snooze, @mentions for you, "what changed since you last looked". |
 | Leads | Search, multi-filter, sortable columns, one-click filter chips (and your own saved ones), bulk actions, side drawer with autosave, comments with @mentions, per-lead timeline, delete lead and all history. |
 | Contracts | Every contract: status (Promised / Sent / Viewed / Signed / Lost), sent date (auto-filled when you mark it Sent), offer, price x volume, linked lead, notes. A free **contract ID** is suggested for you. The founder approves a contract to send (owner gets a heads-up if you mark one Sent before approval). Signing stamps the signed date, which feeds revenue. Filters: Open, Needs approval, Waiting 7+ days, Signed, Lost. |
@@ -53,10 +53,13 @@ Or open <http://localhost:8080/tests/> while the server runs. The **permission t
    key into `js/config.js`. The anon key is public by design; Row Level Security protects the data. **Never**
    paste the `service_role` key anywhere in this repo. Then run `node tools/check.mjs`: it confirms the project answers, that visitors
    with only the public key cannot read your leads, and which migrations are applied.
-4. **Turn on magic-link login.** Supabase > *Authentication* > *Providers* > Email: enabled (leave "Confirm email" on).
-   *Authentication* > *URL configuration*: set **Site URL** to your GitHub Pages address
-   (`https://YOUR-NAME.github.io/YOUR-REPO/`) and add it under **Redirect URLs**. Leave sign-ups enabled:
-   a database trigger already refuses every email that is not on the allow-list.
+4. **Set up password login.** Supabase > *Authentication* > *Sign In / Providers* > Email: enabled. Then give each allowed person a
+   password: run `supabase/set-password.example.sql` in the SQL editor once per person (replace the example email and a temporary
+   password; delete the query from the editor's history afterwards). Each person then signs in and picks their own password with the
+   **Password** button. Turn **off** "Allow new users to sign up" (same page) so nobody can register themselves; add people with
+   *Authentication* > *Users* > *Add user* instead. A database trigger also refuses every email that is not on the allow-list.
+   *Authentication* > *URL configuration*: Site URL = your GitHub Pages address. There is no "forgot password" email (the free plan's email
+   sender is very limited): to reset someone, run `set-password.example.sql` again for them.
 5. **Publish.** Push to GitHub, then *Settings* > *Pages* > deploy from branch `main`, folder `/ (root)`.
    Open the site, sign in as the owner, then (in a private window) as the founder, and try both.
 6. **Run the permission tests.** Supabase *SQL editor*: paste `supabase/tests.sql`, Run. Expect every row to say

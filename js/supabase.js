@@ -17,7 +17,7 @@ export async function createBackend() {
 async function createSupabaseBackend() {
   const { createClient } = await import(SUPABASE_CDN);
   const sb = createClient(config.supabaseUrl, config.supabaseAnonKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
   });
 
   const check = ({ data, error }) => { if (error) throw error; return data; };
@@ -35,16 +35,18 @@ async function createSupabaseBackend() {
       return row || { email, role: null };
     },
     onAuthChange(cb) { sb.auth.onAuthStateChange((event) => cb(event)); },
-    async signIn(email) {
-      const { error } = await sb.auth.signInWithOtp({
-        email: email.trim().toLowerCase(),
-        options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true },
-      });
-      // A refused (non-allow-listed) email looks identical to success on purpose,
-      // so the page never reveals who is on the list.
-      if (error && !/database error|not allowed|signups/i.test(error.message)) throw error;
-      return { instant: false };
+    /** Email + password. A wrong email and a wrong password give the same message, so the page never reveals who has an account. */
+    async signIn(email, password) {
+      const { error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+      if (error) {
+        if (/invalid login|invalid credentials|not confirmed/i.test(error.message)) throw new Error('Wrong email or password.');
+        if (/rate limit|too many/i.test(error.message)) throw new Error('Too many attempts. Wait a few minutes and try again.');
+        throw error;
+      }
+      return { instant: true };
     },
+    /** Change the signed-in person's own password. */
+    async changePassword(password) { check(await sb.auth.updateUser({ password })); },
     async signOut() { await sb.auth.signOut(); },
 
     // ---- data ----

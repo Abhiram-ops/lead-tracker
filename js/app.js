@@ -58,6 +58,7 @@ function renderTop() {
     ${isFounder() ? `<label class="row small" style="gap:6px"><input type="checkbox" id="ro" ${store.readOnly ? 'checked' : ''} style="width:auto"> Read-only</label>` : ''}
     <span class="pill accent" title="${esc(me.email)}">${esc(me.name || me.email)} · ${esc(me.role)}</span>
     <button class="icon-btn" id="theme" aria-label="Switch light/dark theme">◐</button>
+    ${store.backend.mode === 'demo' ? '' : '<button class="btn btn-sm" id="pw">Password</button>'}
     <button class="btn btn-sm" id="out">Sign out</button>`;
   $('#banners').innerHTML = store.backend.mode === 'demo'
     ? `<div class="banner demo" role="note">Demo mode: fake data, stored only in this browser. Fill in <code>js/config.js</code> to connect your real database.
@@ -91,9 +92,29 @@ function showNotAllowed() {
   $('#out').addEventListener('click', signOut);
 }
 
+function changePasswordDialog() {
+  const d = dialog({ title: 'Change your password', body: `
+    <form class="stack" novalidate>
+      <label class="field"><span>New password (at least 10 characters)</span><input type="password" id="pw1" autocomplete="new-password"></label>
+      <label class="field"><span>Type it again</span><input type="password" id="pw2" autocomplete="new-password"></label>
+      <p id="pw-msg" class="small overdue" role="status"></p>
+      <div class="row end"><button class="btn btn-primary" id="pw-save">Save password</button></div>
+    </form>` });
+  const form = d.el.querySelector('form'), msg = $('#pw-msg', d.el);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const a = $('#pw1', d.el).value, b = $('#pw2', d.el).value;
+    if (a.length < 10) { msg.textContent = 'Use at least 10 characters.'; return; }
+    if (a !== b) { msg.textContent = 'The two passwords do not match.'; return; }
+    $('#pw-save', d.el).disabled = true;
+    try { await store.backend.changePassword(a); d.close(); toast('Password changed.'); }
+    catch (err) { msg.textContent = err.message; $('#pw-save', d.el).disabled = false; }
+  });
+}
+
 function bindGlobal() {
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('#out, #theme, #reset-demo');
+    const t = e.target.closest('#out, #theme, #reset-demo, #pw');
     if (!t) return;
     if (t.id === 'out') signOut();
     if (t.id === 'theme') {
@@ -101,6 +122,7 @@ function bindGlobal() {
       document.documentElement.dataset.theme = next;
       localStorage.setItem('tracker.theme', next);
     }
+    if (t.id === 'pw') changePasswordDialog();
     if (t.id === 'reset-demo') store.backend.resetDemo().then(() => location.reload());
   });
   document.addEventListener('change', (e) => { if (e.target.id === 'ro') setReadOnly(e.target.checked); });
